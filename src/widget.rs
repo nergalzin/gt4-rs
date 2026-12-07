@@ -76,6 +76,14 @@ pub trait RuntimeHooks {
     fn key_repeated(&self) -> bool {
         false
     }
+    /// The page's sound for a move of the focus.
+    fn navigate_sound(&self, _page: &Rc<LiveWidget>) {}
+    /// A key for a logger face (the Analyzer's), true when it dealt with it.
+    fn logger_face_key(&self, _w: &Rc<LiveWidget>, _key: Key) -> bool {
+        false
+    }
+    /// One picture of the faces whose step is not the classes' own: the logger, model and camera faces.
+    fn step_face(&self, _w: &Rc<LiveWidget>) {}
     /// A script function (a value) queued for the event thread; `label` says where it came from.
     fn queue_function(&self, _f: Value, _args: Vec<Value>, _label: String) {}
 }

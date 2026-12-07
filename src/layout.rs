@@ -594,17 +594,10 @@ impl Widget {
     }
 }
 
-/// A number as a layout property holds it, as the original writes it: an integer as one, anything else so that it reads back as
-/// the very same float (the original uses 9 significant digits, Rust's shortest form reads back the same). A whole number past
-/// a billion has an exponent, so it reads back as a float and not as an integer.
+/// A number as a layout property holds it, as the original writes it (`widgets.cpp` `number_text`): an integer as one, anything
+/// else with 9 significant digits (`%.9g`), which gives every float's own value back.
 pub fn number_text(v: f32) -> String {
-    if v == v.floor() && v.abs() < 1e9 {
-        format!("{}", v as i32)
-    } else if v == v.floor() {
-        format!("{v:e}")
-    } else {
-        format!("{v}")
-    }
+    if v == v.floor() && v.abs() < 1e9 { format!("{}", v as i32) } else { crate::float_text::c_g(v as f64, 9) }
 }
 
 #[cfg(test)]

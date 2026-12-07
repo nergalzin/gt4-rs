@@ -70,7 +70,7 @@ interpreter's API.
 ## Tests
 
 ```bash
-cargo test --release                                   # no disc needed (56 tests)
+cargo test --release                                   # no disc needed (57 tests)
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # also the tests that read a Spec II 1.10 image
 ```
 
@@ -80,7 +80,7 @@ their top level.
 
 `tools/compare/compare.sh` runs the same work on GT4 Revisited's C++ code and on this crate and compares what they leave
 behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 scripts agree, and so do the
-rectangles of 3,855 packed widgets and 448,308 lines of what scripts can read and do to their widgets, and 605 lines of select boxes and focus search.
+rectangles of 3,855 packed widgets and 448,308 lines of what scripts can read and do to their widgets, 605 lines of select boxes and focus search, and 4,968 steps of keys and frames on the classes.
 
 ## Documentation
 

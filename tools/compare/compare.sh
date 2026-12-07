@@ -52,7 +52,16 @@ c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" 
 (cd "$root" && cargo build --release --example class_dump 2> /dev/null)
 "$root/target/release/examples/class_dump" "$iso" > "$work/c_rs.txt"
 
-# 6. Compare.
+# 6. Keys and frames: the classes driven by keys over three pictures each, on the widgets of those pages and on a page made for it
+#    (tools/compare/synthetic.mproject: select boxes with rows, a scroll box and a scroll window with their clip and space).
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_keys.cpp" -o "$work/probe_keys" "${libs[@]}" -lm
+export GT4_SYNTHETIC="$here/synthetic.mproject"
+"$work/probe_keys" "$iso" > "$work/k_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example key_dump 2> /dev/null)
+"$root/target/release/examples/key_dump" "$iso" > "$work/k_rs.txt" 2> /dev/null
+
+# 7. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -85,6 +94,14 @@ if cmp -s "$work/c_cpp.txt" "$work/c_rs.txt"; then
 else
     echo "classes:  DIFFERENT. First lines that differ:"
     diff "$work/c_cpp.txt" "$work/c_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
+    status=1
+fi
+steps=$(wc -l < "$work/k_cpp.txt")
+if cmp -s "$work/k_cpp.txt" "$work/k_rs.txt"; then
+    echo "keys:     identical: $steps steps (every property of every widget, the sounds, the key's answer)"
+else
+    echo "keys:     DIFFERENT. First steps that differ:"
+    diff "$work/k_cpp.txt" "$work/k_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
     status=1
 fi
 exit $status

@@ -52,7 +52,7 @@ by-name access and stand-ins, a copy, `setColor`, and the runtime's hooks.
 
 ## The classes' own behaviour (`src/classes.rs`)
 
-Translated from the first part of GT4 Revisited's `menu/widget_classes.cpp` (about 1,000 of its 2,216 lines). What a class asks of the
+Translated from the first part of GT4 Revisited's `menu/widget_classes.cpp` (about 1,350 of its 2,216 lines). What a class asks of the
 runtime (a sound, calling a script function now or queued, the focus, whether a key is held) is `RuntimeHooks` too.
 
 | Part | Where |
@@ -62,12 +62,14 @@ runtime (a sound, calling a script function now or queued, the focus, whether a 
 | List box: rows with a place and size each, the scroll easing, the rows in range, `visible_callback`, `focus_callback`, `update_callback` | `arrange_list`, `lb_step`, `lb_widget`, `list_set_focus`, `list_cursor_row` |
 | Scroll window: where its `space` goes so a widget shows | `scroll_window_target` |
 | Select box: the rows' sizes and places, the slide | `select_box_layout`, `select_box_more` |
+| Setting an index, and the keys of each class: select box, option menu, bars, list box | `widget_set_index`, `widget_key`, `list_key_after`, `class_key_after` |
+| Scroll boxes and windows each picture: arrows, pinch, the content following the focus, the bars' parts and pinches; `scroll_into_view` | `step_widgets`, `arrange_scroll_bar`, `scroll_into_view` |
+| Progress bar: the shown value following the real one, the picture's right edge (`texcoord`) | `step_progress_face` |
 | The focus search: what can take the focus, the candidates with their navigate regions and clips, the first focus | `collect_focusable`, `focus_candidates`, `first_focus`, `condition_holds` |
 
-Not translated yet from that file: setting an index (`widget_set_index`), the classes' keys (`widget_key`), the scroll window's bars,
-the progress face and the picture edges, the per-picture step of all of them (`step_widgets`), `scroll_into_view`, and the table of
-members the classes register (`widget_class_member`, about 860 lines: what a script reaches as `select_box.index`, `list.setItemCount()`
-and the like).
+Not translated yet from that file: the table of members the classes register (`widget_class_member`, about 860 lines: what a script
+reaches as `select_box.index`, `list.setItemCount()` and the like), the car model and picture sizes (`car_model_of`, `picture_size`: they
+need the 3D side and the images), and the logger, model and camera faces' steps (`RuntimeHooks::step_face`).
 
 ### Checked
 
@@ -80,5 +82,16 @@ and the like).
   (opening, closing both ways, skipping a row that is insensitive), the list box (rows in range, the callbacks, the scroll easing, the
   focus stepping over insensitive rows), the scroll window and the focus dropped when its widget leaves the page.
 
-The option menu, the bars and the list box are **not** compared with the C++ port yet: they need keys and frames driven the same way
-on both sides, which is the runtime's job. Their tests are only as good as the hand derivation.
+- Keys and frames against the C++ port (`probe_keys.cpp` / `examples/key_dump.rs`): ten keys then fourteen more on the first six focusable
+  widgets of each page, every select box, and the first three focusable widgets inside each scroll box and scroll window, three pictures
+  after each key, on the four projects and on `tools/compare/synthetic.mproject`; the digest of every widget's properties, the list rows,
+  the sounds and the key's answer: identical for 4,968 steps. A change in each of these shows: the option menu's fade, the scroll box's
+  and the scroll window's easing, the progress bar's rate, the bars' pinch, `scroll_into_view` (the top and the bottom), the select box's
+  wrapping and disabled key, the scroll box's pinch, and the option menu's accept and cancel.
+- Numbers written into layout properties: `%.9g` and `%g` as the C library writes them (`float_text::c_g`; `print_double` is the
+  program's own printf and is not the same: it writes 0.0 for 0). The comparison found this, with the fade writing 0.3 where the
+  original wrote 0.300000012.
+
+**Not reached by that comparison:** the list box (no layout on the disc has one; scripts make them) and so `lb_*`, `list_key_after` and the
+scroll box's arrows for a list; a slider's `index = n` from a script; `scroll_into_view`'s clamp at the bottom of a long content. These have
+only the hand-derived tests of `tests/classes.rs`.

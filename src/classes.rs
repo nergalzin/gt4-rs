@@ -12,6 +12,7 @@
 //!
 //! What a class asks of the runtime is `RuntimeHooks` (sounds, calling a script function, the focus).
 
+use crate::layout::Property;
 use crate::layout::Rect;
 use crate::layout::strtol;
 use crate::native::Object;
@@ -1433,5 +1434,495 @@ pub fn widget_children_changed(rt: &dyn RuntimeHooks, w: &LiveWidget) {
         if !inside {
             rt.set_focus(&page, None);
         }
+    }
+}
+
+// ---- setting an index, and the keys
+
+/// `widget.index = i`; `notify`: the script's onValueChanged is called.
+pub fn widget_set_index(rt: &dyn RuntimeHooks, w: &W, mut index: i32, notify: bool) {
+    if is_select_box(w) {
+        let rows = rows_of(w);
+        let n = rows.len() as i32;
+        // Without rows a move (a key, incIndex, decIndex, moveIndex) is at both ends and the index stays: a course of one
+        // direction keeps "name0". A script's own setting is kept for the rows it adds.
+        if n == 0 {
+            if !notify {
+                w.set_int("index", index);
+            }
+            return;
+        }
+        index = if w.num("repeat") != 0.0 { ((index % n) + n) % n } else { index.clamp(0, n - 1) };
+        let before = w.index();
+        w.set_int("index", index);
+        // A script's own setting puts the rows in place at once; a key's slides them.
+        select_box_layout(w, !notify);
+        if let Some(page) = w.page() {
+            let at = page.focus.borrow().focus.upgrade();
+            if let Some(at) = at {
+                let in_w = at.parent_widget().is_some_and(|p| Rc::ptr_eq(&p, w));
+                if in_w && !Rc::ptr_eq(&at, &rows[index as usize]) {
+                    rt.set_focus(&page, Some(&rows[index as usize]));
+                }
+            }
+        }
+        if notify && index != before {
+            // The page's sound for a move, then the script (0x2DAB50).
+            if let Some(page) = w.page() {
+                rt.navigate_sound(&page);
+            }
+            rt.call_now(w, "onValueChanged", vec![rt.context(), Value::Int(index)]);
+        }
+        return;
+    }
+    if w.is("OptionMenu") {
+        // setIndex (0x2C9898): the first sensitive row at or after the index (none: as it was); the script hears nothing
+        // (onValueChanged comes from the open list's accept).
+        let at = option_sensitive(w, index, true);
+        if at >= 0 {
+            w.set_int("index", option_clamp(w, at));
+        }
+        arrange_option_menu(w);
+        return;
+    }
+    if w.is("SliderBar") || w.is("ScaleBar") {
+        // `index = n` (0x2DDAE8, 0x236D10): the value clamped, no event, the pinch slides there.
+        bar_init(w);
+        if w.is("SliderBar") {
+            let (lo, hi) = (w.num("min") as i32, w.num("max") as i32);
+            w.set_int(
+                "index",
+                if index < lo {
+                    lo
+                } else if hi < index {
+                    hi
+                } else {
+                    index
+                },
+            );
+        } else {
+            w.set_num("value", clamp(index as f32, w.num_or("min", 0.0), w.num_or("max", 100.0)));
+        }
+        return;
+    }
+    w.set_int("index", index);
+}
+
+/// A list box's key, after its script's onKeyPress (mListBox slot 72, 0x2B3918): back or on along its direction by `step_min` rows
+/// (`step_max` once a held key has gone 10 rows); moved, the page's navigate sound plays and the key is the list's; at an end it
+/// goes on.
+pub fn list_key_after(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
+    let vertical = lb_vertical(w);
+    let back = if vertical { k == Key::Up } else { k == Key::Left };
+    let on = if vertical { k == Key::Down } else { k == Key::Right };
+    if !back && !on {
+        return false;
+    }
+    if !lb_step(w, (w.num_or("step_min", 1.0) as i32).max(0), on) {
+        return false;
+    }
+    if let Some(page) = w.page() {
+        rt.navigate_sound(&page);
+    }
+    true
+}
+
+/// The key a ScaleBar or a ListBox has after its script did not take it.
+pub fn class_key_after(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
+    if w.is("ListBox") { list_key_after(rt, w, k) } else { scale_bar_key_after(rt, w, k) }
+}
+
+/// A key the focused widget's class deals with itself (a select box's index, an option menu's list, a slider). True when it did.
+pub fn widget_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
+    // A select box moves its index with the keys along it (the program's 0x2DAD18): moved, the key is dealt with; at an end the
+    // script hears onValueDisabled and the key goes on.
+    if is_select_box(w) {
+        let across = w.num("direction") == 0.0;
+        let step = direction(across, k);
+        if step == 0 {
+            return false;
+        }
+        let before = w.index();
+        widget_set_index(rt, w, before + step, true);
+        if w.index() != before {
+            return true;
+        }
+        rt.call_now(w, "onValueDisabled", vec![rt.context(), Value::Int(before)]);
+        return false;
+    }
+    if w.is("OptionMenu") {
+        // Closed, accept opens the list (the menu's activate, 0x2C9568); open, the menu has every key (0x2C95E8): up and down move
+        // in the list, accept keeps, cancel puts back.
+        if !popup_open(w) {
+            if k != Key::Accept || w.insensitive() || option_list(w).is_none() {
+                return false;
+            }
+            option_open(rt, w);
+            return true;
+        }
+        if k == Key::Up || k == Key::Down {
+            if option_move(w, if k == Key::Up { -1 } else { 1 }) {
+                play(rt, "cursor");
+                let items = option_items(w);
+                if let (Some(page), false) = (w.page(), items.is_empty()) {
+                    rt.set_focus(&page, Some(&items[option_clamp(w, w.index()) as usize]));
+                }
+            }
+            return true;
+        }
+        if k == Key::Accept || k == Key::Cancel {
+            option_close(rt, w, k == Key::Cancel);
+        }
+        return true;
+    }
+    if w.is("SliderBar") || w.is("ScaleBar") {
+        return bar_key(rt, w, k);
+    }
+    if w.is("LoggerFace") {
+        return rt.logger_face_key(w, k);
+    }
+    false
+}
+
+/// A color chip's words (0x1588C8, 0x158B78): kept as four numbers; words with no colour present (bit 24 of each) leave the chip
+/// as it was.
+pub fn set_chip_words(w: &LiveWidget, words: &Value) {
+    let Some(list) = words.items() else { return };
+    let list = list.borrow();
+    let any = list.iter().take(4).any(|v| matches!(v, Value::Int(i) if (*i as u32) & 0x100_0000 != 0));
+    if !any {
+        return;
+    }
+    for i in 0..4 {
+        let v = match list.get(i) {
+            Some(Value::Int(x)) => *x,
+            _ => 0,
+        };
+        w.set_int(&format!("chip_{i}"), v);
+    }
+}
+
+// ---- scroll boxes, scroll windows
+
+/// How a scrolling list stands in its box, as fractions of its whole length: where the shown part starts (mScrollable's slot 104:
+/// 0x2DB9E8 a select box's, 0x2B45E0 a list box's) and how long it is (slot 105: 0x2DBAD0, 0x2B4668).
+fn scroll_fractions(list: &LiveWidget) -> Option<(f32, f32)> {
+    let (extent, total);
+    if is_select_box(list) {
+        let rows = rows_of(list);
+        let g = list.rect()?;
+        if rows.is_empty() {
+            return None;
+        }
+        let vertical = list.num("direction") != 0.0;
+        let magnify = list.num_or("magnify_ratio", 1.0);
+        let item = if vertical { list.item_h.get() } else { list.item_w.get() };
+        extent = if vertical { g.h } else { g.w };
+        total = (item + list.num("spacing")) * (rows.len() - 1) as f32 + item * magnify;
+    } else if list.is("ListBox") {
+        if list.list.borrow().items.is_empty() {
+            return None;
+        }
+        extent = lb_extent(list);
+        total = lb_total(list);
+    } else {
+        return None;
+    }
+    if total <= 0.0 {
+        return None;
+    }
+    let moved = -list.scroll.get();
+    let start = if moved < 0.0 {
+        0.0
+    } else {
+        let a = 1.0 - extent / total;
+        let b = moved / total;
+        if b < a { b } else { a } // std::min(a, b)
+    };
+    Some((start, extent / total))
+}
+
+/// A scroll box's `pinch` (0x2CFBE0): along the list beside it, at the list's own start plus the shown part's start of its length,
+/// the shown part of it long.
+fn place_scroll_box_pinch(boxed: &LiveWidget, list: &LiveWidget) {
+    let (Some(pinch), Some(g)) = (boxed.child("pinch"), list.rect()) else { return };
+    let Some((start, part)) = scroll_fractions(list) else { return };
+    let start = if start < 0.0 { 0.0 } else { start }; // std::max(start, 0)
+    let part = if 1.0 < part { 1.0 } else { part }; // std::min(part, 1)
+    let vertical = list.num("direction") != 0.0;
+    pinch.set_num(if vertical { "y" } else { "x" }, if vertical { g.y + start * g.h } else { g.x + start * g.w });
+    pinch.set_num(if vertical { "h" } else { "w" }, part * if vertical { g.h } else { g.w });
+}
+
+// A scroll window's bars, `hbar` and `vbar`: their `base`, `pinch` and arrows `dec` / `inc`.
+
+fn own_rect(w: &LiveWidget) -> Rect {
+    w.rect().unwrap_or(Rect { x: 0.0, y: 0.0, w: 128.0, h: 128.0 })
+}
+
+fn put_rect(w: &LiveWidget, r: Rect) {
+    w.set_num("x", r.x);
+    w.set_num("y", r.y);
+    w.set_num("w", r.w);
+    w.set_num("h", r.h);
+}
+
+fn bar_arrow(bar: &LiveWidget, across: bool) -> f32 {
+    match bar.child("dec") {
+        None => 0.0,
+        Some(dec) => {
+            if across {
+                own_rect(&dec).w
+            } else {
+                own_rect(&dec).h
+            }
+        }
+    }
+}
+
+/// The bar's parts along it (updateGeometry: 0x2D2068): the arrows at its ends, the base between.
+pub fn arrange_scroll_bar(bar: &LiveWidget, across: bool) {
+    let g = own_rect(bar);
+    let length = if across { g.w } else { g.h };
+    let breadth = if across { g.h } else { g.w };
+    let arrow = bar_arrow(bar, across);
+    let at = |w: &LiveWidget, along: f32| {
+        w.set_num("x", if across { along } else { 0.0 });
+        w.set_num("y", if across { 0.0 } else { along });
+    };
+    if let Some(dec) = bar.child("dec") {
+        at(&dec, 0.0);
+    }
+    if let Some(inc) = bar.child("inc") {
+        at(&inc, length - arrow);
+    }
+    if let Some(base) = bar.child("base") {
+        put_rect(
+            &base,
+            if across {
+                Rect { x: arrow, y: 0.0, w: length - 2.0 * arrow, h: breadth }
+            } else {
+                Rect { x: 0.0, y: arrow, w: breadth, h: length - 2.0 * arrow }
+            },
+        );
+    }
+    if let Some(pinch) = bar.child("pinch") {
+        at(&pinch, arrow);
+    }
+}
+
+/// Each picture (0x2D3970, 0x2D2288): the pinch as long on its base as the window is on the space.
+fn place_scroll_bar_pinch(window: &LiveWidget, space: &LiveWidget, bar: &LiveWidget, across: bool) {
+    let (Some(base), Some(pinch)) = (bar.child("base"), bar.child("pinch")) else { return };
+    let (g, b, view, whole) = (own_rect(bar), own_rect(&base), own_rect(window), own_rect(space));
+    let total = if across { whole.w } else { whole.h };
+    if total <= 0.0 {
+        return;
+    }
+    let ratio = (if across { b.w } else { b.h }) / total;
+    let breadth = if across { g.h } else { g.w };
+    let at = bar_arrow(bar, across) - (if across { whole.x } else { whole.y }) * ratio;
+    let length = (if across { view.w } else { view.h }) * ratio;
+    put_rect(
+        &pinch,
+        if across {
+            Rect { x: at, y: 0.0, w: length, h: breadth }
+        } else {
+            Rect { x: 0.0, y: at, w: breadth, h: length }
+        },
+    );
+}
+
+/// A face's picture edge (`texcoord`'s corners, clockwise from the top left; the whole picture until set) moved to t: 0 the top
+/// corners' v, 1 the bottom ones', 2 the left corners' u, 3 the right ones'.
+fn set_texcoord_edge(w: &LiveWidget, edge: usize, t: f32) {
+    const CORNERS: [[usize; 2]; 4] = [[0, 1], [3, 2], [0, 3], [1, 2]];
+    let axis = if edge < 2 { 1 } else { 0 };
+    let mut d = w.data.borrow_mut();
+    let at = match d.properties.iter().rposition(|q| q.name == "texcoord") {
+        Some(i) => i,
+        None => {
+            d.properties.push(Property { name: "texcoord".into(), ..Property::default() });
+            d.properties.len() - 1
+        }
+    };
+    let p = &mut d.properties[at];
+    if p.items.len() < 4 {
+        const WHOLE: [[&str; 2]; 4] = [["0", "0"], ["1", "0"], ["1", "1"], ["0", "1"]];
+        p.is_list = true;
+        p.items = (0..4)
+            .map(|i| Property {
+                ty: "vector".into(),
+                values: vec![WHOLE[i][0].into(), WHOLE[i][1].into()],
+                ..Property::default()
+            })
+            .collect();
+    }
+    let text = crate::float_text::c_g(t as f64, 6);
+    for c in CORNERS[edge] {
+        p.items[c].values.resize(2, "0".into());
+        p.items[c].values[axis] = text.clone();
+    }
+}
+
+/// A progress bar (mProgressFace's step, 0x2CAE28): the left part of its picture at its own scale, `final_width` x the fraction wide
+/// (`final_width` the face's width until set, 0x2CADC0). The fraction: none without a `progress` (an MProgress, value 0 to 1);
+/// with `raw_mode` its value; else the value the bar shows, which follows it each frame (0x228A78): a part 0.01 of the way to it
+/// (0.001 past a value that stays, so the bar arrives), 0.3 once it is 1; a value set below the shown one is shown at once
+/// (0x2289F8). The shown value and the last value are kept on the MProgress.
+fn step_progress_face(w: &LiveWidget) {
+    if !w.get("final_width").is_number() {
+        w.set_num("final_width", w.get("w").as_float());
+    }
+    let mut fraction = 0.0f32;
+    let held = w.extras.borrow().get("progress").cloned();
+    let value_held =
+        held.as_ref().and_then(|c| c.as_any().downcast_ref::<crate::vm::Variable>().map(|v| v.get_value()));
+    if let Some(bar) = value_held.as_ref().and_then(|v| v.object_as::<Object>()) {
+        let value = clamp(bar.number("value", 0.0), 0.0, 1.0);
+        if w.get("raw_mode").truthy() {
+            fraction = value;
+        } else {
+            let sh = bar.number(" shown", 0.0);
+            let mut shown = if value < sh { value } else { sh }; // std::min(shown, value)
+            let mut target = value;
+            if bar.get(" last").is_number() && bar.number(" last", 0.0) == value {
+                target += 0.001;
+            }
+            bar.set(" last", Value::Float(value));
+            target = if 1.0 < target { 1.0 } else { target };
+            shown += (target - shown) * if target < 1.0 { 0.01 } else { 0.3 };
+            bar.set(" shown", Value::Float(shown));
+            fraction = shown;
+        }
+    }
+    fraction = clamp(fraction, 0.0, 1.0);
+    w.set_num("w", w.get("final_width").as_float() * fraction);
+    set_texcoord_edge(w, 3, fraction);
+}
+
+/// One frame of the widgets' own movement (scrolling, a list's rows).
+pub fn step_widgets(rt: &dyn RuntimeHooks, w: &W) {
+    if is_select_box(w) {
+        select_box_layout(w, false);
+    }
+    if w.is("SliderBar") || w.is("ScaleBar") {
+        arrange_slider(w);
+    }
+    if w.is("OptionMenu") {
+        step_option_menu(w);
+    }
+    if w.is("LoggerFace") || w.is("ModelFace") || w.is("EyetoyFace") {
+        rt.step_face(w);
+    }
+    if w.is("ProgressFace") {
+        step_progress_face(w);
+    }
+    if w.is("ListBox") {
+        arrange_list(rt, w);
+        return; // its rows are placed; nothing below them moves by itself
+    }
+    if w.is("ScrollBox") {
+        // A scroll box lights its arrows while the box inside it has more rows that way (the program's 0x2CF868: its children named
+        // inc_arrow, dec_arrow, and the scrollable one).
+        let kids: Vec<W> = w.children.borrow().clone();
+        for c in &kids {
+            
+            let more = if is_select_box(c) {
+                [select_box_more(c, true), select_box_more(c, false)]
+            } else if c.is("ListBox") {
+                let (count, focus) = (list_count(c), list_focus_index(c));
+                // (mListBox's slots 106 and 107, 0x2B46B0, 0x2B4728: a row further on and the rows past the box's end; a row before
+                // and the rows moved.)
+                [
+                    focus + 1 < count && c.scroll.get() + lb_total(c) > lb_extent(c),
+                    focus != 0 && c.scroll.get() < 0.0,
+                ]
+            } else {
+                continue;
+            };
+            if let Some(inc) = w.child("inc_arrow") {
+                inc.set_state(ACTIVE, more[0]);
+            }
+            if let Some(dec) = w.child("dec_arrow") {
+                dec.set_state(ACTIVE, more[1]);
+            }
+            place_scroll_box_pinch(w, c);
+            break;
+        }
+    }
+    if w.is("ScrollWindow") {
+        // The space follows the page's focused widget: each picture it moves `interpolate_ratio` (0.3 when the layout gives none,
+        // 0x2D2720) of the way to where it wants to be (0x2D36A0). ❓ `floating` (the space follows a pointer) is not written.
+        let page = w.page();
+        let focus = page.as_ref().and_then(|p| p.focus.borrow().focus.upgrade());
+        let content = scroll_content(w);
+        // (ours: held by a drag, pointer.cpp)
+        if let (Some(focus), Some(content)) = (&focus, &content)
+            && w.num("pointer_pan") == 0.0
+                && let Some((tx, ty)) = scroll_window_target(w, focus) {
+                    let ratio = w.num_or("interpolate_ratio", 0.3);
+                    let (x, y) = (content.get("x").as_float(), content.get("y").as_float());
+                    if x != tx || y != ty {
+                        content.set_num("x", if (tx - x).abs() < 0.01 { tx } else { x + (tx - x) * ratio });
+                        content.set_num("y", if (ty - y).abs() < 0.01 { ty } else { y + (ty - y) * ratio });
+                    }
+                }
+        if let Some(content) = &content {
+            if let Some(bar) = w.child("hbar") {
+                place_scroll_bar_pinch(w, content, &bar, true);
+            }
+            if let Some(bar) = w.child("vbar") {
+                place_scroll_bar_pinch(w, content, &bar, false);
+            }
+        }
+    } else if w.is("ScrollBox") {
+        // The content follows the focused widget: it moves a part of the way each frame.
+        if let Some(content) = scroll_content(w) {
+            let mut y = content.get("y").as_float();
+            if y != w.scroll_target.get() {
+                crate::widget::interpolate(&mut y, w.scroll_target.get(), 0.25);
+                content.set_num("y", y);
+            }
+        }
+    }
+    let kids: Vec<W> = w.children.borrow().clone();
+    for c in &kids {
+        step_widgets(rt, c);
+    }
+}
+
+/// Moves a scroll window's content so a widget inside it shows.
+pub fn scroll_into_view(inside: &W) {
+    let mut up = inside.parent_widget();
+    while let Some(w) = up {
+        up = w.parent_widget();
+        if !w.is("ScrollBox") {
+            continue; // a scroll window follows the focus as it is stepped
+        }
+        let (Some(content), Some(clip)) = (scroll_content(&w), w.child("clip")) else { continue };
+        let (Some(view), Some(whole)) = (clip.rect(), content.rect()) else { continue };
+        // The widget's place inside the content.
+        let mut top = 0.0f32;
+        let mut p = Some(inside.clone());
+        while let Some(x) = p {
+            if Rc::ptr_eq(&x, &content) {
+                break;
+            }
+            if let Some(g) = x.rect() {
+                top += g.y;
+            }
+            p = x.parent_widget();
+        }
+        let h = inside.rect().map_or(0.0, |g| g.h);
+        let mut target = w.scroll_target.get();
+        if top + target < 0.0 {
+            target = -top;
+        }
+        if top + h + target > view.h {
+            target = view.h - top - h;
+        }
+        let lowest = if view.h - whole.h < 0.0 { view.h - whole.h } else { 0.0 }; // std::min(view.h - whole.h, 0)
+        w.scroll_target.set(clamp(target, lowest, 0.0));
     }
 }

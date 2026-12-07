@@ -262,3 +262,50 @@ mod tests {
         assert_eq!(t[ONE - 1], 0.1);
     }
 }
+
+/// C's `%.<precision>g` (what the menu's own code writes numbers with, not the program's printf above): the shorter of the fixed and
+/// the exponent forms, trailing zeros dropped.
+pub fn c_g(v: f64, precision: usize) -> String {
+    if v.is_nan() {
+        return "nan".into();
+    }
+    if v.is_infinite() {
+        return if v < 0.0 { "-inf".into() } else { "inf".into() };
+    }
+    if v == 0.0 {
+        return if v.is_sign_negative() { "-0".into() } else { "0".into() };
+    }
+    let p = precision.max(1);
+    let sci = format!("{v:.*e}", p - 1);
+    let (mantissa, exp) = sci.split_once('e').expect("an exponent");
+    let x: i32 = exp.parse().expect("an exponent");
+    let strip = |s: &str| -> String {
+        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s.to_string() }
+    };
+    if x < -4 || x >= p as i32 {
+        format!("{}e{}{:02}", strip(mantissa), if x < 0 { '-' } else { '+' }, x.abs())
+    } else {
+        strip(&format!("{:.*}", (p as i32 - 1 - x) as usize, v))
+    }
+}
+
+#[cfg(test)]
+mod c_g_tests {
+    use super::c_g;
+
+    #[test]
+    fn c_g_as_the_c_library() {
+        assert_eq!(c_g(0.0, 6), "0");
+        assert_eq!(c_g(0.3f32 as f64, 9), "0.300000012");
+        assert_eq!(c_g(0.3f32 as f64, 6), "0.3");
+        assert_eq!(c_g(1.5, 6), "1.5");
+        assert_eq!(c_g(100000.0, 6), "100000");
+        assert_eq!(c_g(1000000.0, 6), "1e+06");
+        assert_eq!(c_g(1234567.0, 6), "1.23457e+06");
+        assert_eq!(c_g(0.0001, 6), "0.0001");
+        assert_eq!(c_g(0.00001, 6), "1e-05");
+        assert_eq!(c_g(-2.5, 9), "-2.5");
+        assert_eq!(c_g(1e9, 9), "1e+09");
+        assert_eq!(c_g(123456789.0, 9), "123456789");
+    }
+}
