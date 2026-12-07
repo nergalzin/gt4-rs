@@ -11,7 +11,8 @@ a block of code
 A block: the source file's name (u16 length, bytes), u32 parameters and their names, u32 variable slots, u32 stack
 entries, u32 instructions, each: u32 line, u8 opcode, operands. A *path* is u32 count and that many names.
 
-Opcodes 0 to 36 are numbered alphabetically (`ARRAY_PUSH` ... `VARIABLE_PUSH`); see `src/adc.rs`.
+Opcodes 0 to 36 are numbered alphabetically (`ARRAY_PUSH` ... `VARIABLE_PUSH`); see `src/adc.rs`, whose `op` module has
+a constant for each, and [SCRIPTS.md](SCRIPTS.md) for how they are run.
 
 ## Version 7
 

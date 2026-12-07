@@ -3,8 +3,18 @@
 Gran Turismo 4 and its **Spec II** mod, read from your own disc image and rewritten in Rust. It contains no game code,
 data or assets: everything is read at runtime from a disc image you made from your own copy.
 
-**Status: the first layers.** It opens a Spec II 1.10 image, lists and extracts the game's files, reads the game program,
-every menu script and every menu layout, and has the PS2 float model the scripts' arithmetic needs. It does not run the game yet; [docs/ROADMAP.md](docs/ROADMAP.md) lists what comes next.
+## Status
+
+**Phase 2 of 8: the menus' scripts run; nothing is drawn yet.** There is no window and the game cannot be played.
+
+| Works now | Not yet |
+|---|---|
+| Opens a Spec II 1.10 image; lists and extracts its files (also the packed ones) | The game's own menu classes (`MManager`, widgets, lists) |
+| Reads the game program, all 615 menu scripts and all 77 menu layouts | Layout packing, pictures, text, fonts |
+| The PS2's float arithmetic and the game's float printing | A window, drawing, sound, input |
+| A script interpreter: 611 of the 615 scripts run their top level, and the boot project builds the course list | Saves, the PCSX2 texture pack, the Arcade flow |
+
+The plan, step by step, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## How this relates to GT4 Revisited
 
@@ -16,38 +26,76 @@ formats and checked against a real disc.
 
 ## Building
 
-Needs Rust 1.85 or later.
+Needs Rust 1.85 or later (the crate uses edition 2024).
 
 ```bash
+git clone <this repository> gt4rs
+cd gt4rs
 cargo build --release
 ```
 
-## Using
+The program is then `target/release/gt4rs`.
+
+## Using the command line
+
+You need a disc image of your own copy. The numbers in this document are from a Spec II 1.10 image (serial `SCUS_974.36`).
 
 ```bash
-target/release/gt4rs info    "GT4-SPECII-1.10.iso"
-target/release/gt4rs ls      "GT4-SPECII-1.10.iso" projects/boot
-target/release/gt4rs extract "GT4-SPECII-1.10.iso" projects/ out/        # a folder
+target/release/gt4rs info    "GT4-SPECII-1.10.iso"                        # what the disc is
+target/release/gt4rs ls      "GT4-SPECII-1.10.iso" projects/boot          # files whose path starts with this
+target/release/gt4rs extract "GT4-SPECII-1.10.iso" projects/ out/         # a folder, unpacked
 target/release/gt4rs extract "GT4-SPECII-1.10.iso" projects/boot/boot.adc boot.adc
-target/release/gt4rs adc     "GT4-SPECII-1.10.iso"                       # every script read and counted
+target/release/gt4rs adc     "GT4-SPECII-1.10.iso"                        # every script read and counted
 target/release/gt4rs adc     "GT4-SPECII-1.10.iso" projects/boot/boot.adc # one script's listing
-target/release/gt4rs program "GT4-SPECII-1.10.iso"
+target/release/gt4rs program "GT4-SPECII-1.10.iso"                        # the game program's place and size
 ```
+
+## Using it as a library
+
+The interpreter and the readers are a Rust library (`gt4rs`). A complete example, which runs the boot project's script
+and prints the length of three courses:
+
+```bash
+cargo run --release --example boot_courses -- "GT4-SPECII-1.10.iso"
+# akasaka: length 5116.700195
+# tsukuba: length 2045.000000
+# nurburgring: length 20832.000000
+```
+
+Its source is [examples/boot_courses.rs](examples/boot_courses.rs); [docs/SCRIPTS.md](docs/SCRIPTS.md) explains the
+interpreter's API.
 
 ## Tests
 
 ```bash
-cargo test                                   # no disc needed
-GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test  # also the tests that read a Spec II 1.10 image
+cargo test --release                                   # no disc needed (30 tests)
+GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # also the tests that read a Spec II 1.10 image
 ```
 
-On a Spec II 1.10 image the disc tests check 26,891 files (16,558 packed), a program of 6,504,956 bytes at 0x100000, and
-615 scripts with 605,394 instructions and 6,471 functions, all read.
+On a Spec II 1.10 image the disc tests check 26,891 files (16,558 packed), a program of 6,504,956 bytes at 0x100000,
+615 scripts with 605,394 instructions and 6,471 functions (all read), 77 layouts, and that 611 of the 615 scripts run
+their top level.
+
+## Documentation
+
+| File | What it is |
+|---|---|
+| [docs/ROADMAP.md](docs/ROADMAP.md) | The eight steps, what is done and what is next |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The layers, the modules, and why the code is shaped as it is |
+| [docs/SCRIPTS.md](docs/SCRIPTS.md) | The script interpreter: values, operators, tasks that wait, stand-ins, API |
+| [docs/ADC.md](docs/ADC.md) | The compiled script format (`.adc`), versions 5 and 7 |
+| [docs/DEVELOPING.md](docs/DEVELOPING.md) | Checks to run, how to translate a file, which sources may not be read |
+| [NOTICE.md](NOTICE.md) | Which files are translations of GT4 Revisited / GT3 Revisited |
 
 ## Installing, updating, removing
 
-There is nothing to install yet: the program runs from `target/release/gt4rs`. To update, `git pull` and build again. To
-remove it, delete the folder. Desktop shortcut and removal scripts come with the game itself.
+There is nothing to install yet: the program runs from `target/release/gt4rs`, and the library is used from the source
+folder.
+
+- **Update:** `git pull`, then `cargo build --release`.
+- **Remove:** delete the folder. The tool writes nothing outside it (it only reads your disc image).
+
+A desktop shortcut and the removal scripts will come with the game itself, once there is a window to start.
 
 ## License
 

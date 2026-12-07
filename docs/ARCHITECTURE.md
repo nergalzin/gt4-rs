@@ -1,0 +1,65 @@
+# Architecture
+
+How the code is laid out as of phase 2 (the script interpreter), and why. Update this file when a layer is added.
+
+## Layers, bottom up
+
+```
+ disc image (.iso)
+   iso.rs       ISO 9660: the disc's file system
+   vol.rs       GT4.VOL: the game's own file index, packed (zlib) files
+   elf.rs       the boot ELF, which on Beta-based discs is the game program
+   disc.rs      ties the three together: Disc::open, read(path), paths(), program()
+        |
+   adc.rs       compiled scripts (.adc, versions 5 and 7) -> Script { Code { Instruction { op, operand } } }
+   layout.rs    menu layouts (text) -> a Widget tree with typed property getters
+   ee_float.rs  the PS2 EE's float arithmetic (no infinity, chopped results)
+   float_text.rs  the game's own printf for floats ("%f" of 0.5 is "0.499999")
+        |
+   vm.rs        the script interpreter, built on adc, ee_float and float_text
+        |
+   (next)       the game's menu classes, packing, drawing: see ROADMAP.md
+```
+
+Everything below `vm.rs` is a pure function of bytes: no globals, no I/O except `Disc` reading the image.
+
+## Where each file came from
+
+| File | Origin |
+|---|---|
+| `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs` | Written here from the documented formats, checked on a real disc |
+| `float_text.rs`, `layout.rs`, `vm.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
+
+## Design decisions
+
+**Translate the logic, redesign the ownership.** The operators, each instruction's behaviour and the error messages follow
+the C++ original, because the point is to behave like the game's scripts. The C++ data model does not carry over: its
+shared-pointer graph and virtual classes become `Rc`, `RefCell` and the traits `Heap` and `Reference`. A line-by-line port
+does not satisfy the borrow checker.
+
+**A running frame is taken out of its task.** `Vm::run_frames` pops the frame, runs it, and pushes it back. While it runs,
+nothing holds a borrow of the task, so a native function (a Rust function a script calls) can call back into the
+interpreter without a conflict. This is the one rule to keep when adding natives: never keep a `borrow()` of a `RefCell`
+across a call into `Vm`.
+
+**Tasks instead of threads.** The game runs scripts on threads; a call that waits (`context.sync`, a nested event loop)
+blocks its thread. Here such a call is a `Task` that keeps its frames while it waits and is resumed later. Natives reach
+the task they run in through `Vm::current` (the original's `current_`), via `Vm::wait` and `Vm::then_call`.
+
+**Stand-ins for what is not written.** The scripts call classes the game program provides (`menu::MSound`, widgets).
+Until those exist, names nothing provides can become *stubs* that record what was asked of them. That is how the list of
+natives to write is found, and how the 611 of 615 figure was measured. See [SCRIPTS.md](SCRIPTS.md).
+
+**Single-threaded on purpose.** `Value` uses `Rc`, so it is not `Send`. The stub mode is a thread-local. Tests run each
+interpreter on its own test thread.
+
+## Errors
+
+- `gt4rs::Error` (I/O or format) for the disc and the readers.
+- `vm::ScriptError(String)` for a script that cannot go on. The message starts with the script's file and line
+  (`file.ad:308: no "size" in nil`).
+
+## Not done yet
+
+The game's menu classes (`MManager`, widgets, lists, focus, keys), layout packing, pictures and text, drawing, saves.
+Race physics and the computer drivers are out of scope. See [ROADMAP.md](ROADMAP.md).

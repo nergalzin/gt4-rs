@@ -1,18 +1,61 @@
 # Roadmap
 
 Scope: Gran Turismo 4 Spec II 1.10 (built on the Online Public Beta's disc). Race physics and the computer drivers are
-out of scope for now.
+out of scope for now. The aim for the first visible milestone is a window showing the Spec II title and menu; then the
+Arcade, saves and the PCSX2 texture pack.
 
-1. **Disc layer** (done): ISO 9660, the volume's file index, packed files, the boot ELF as the program.
-2. **Menu scripts**: reader done (`.adc` versions 5 and 7), the PS2 float model and the program's float printing
-   translated; the interpreter is done (`src/vm.rs`, from GT4 Revisited `src/gt4r/script/vm.{h,cpp}`: values, modules,
-   tasks that wait, stand-ins), with the ownership redone for Rust (`Rc<RefCell<..>>`, a running frame is taken out of its
-   task so natives can call back in). On the Spec II disc 611 of 615 scripts run their top level with stand-ins; the boot
-   project builds the course list. Next: the program's built-in classes the scripts call (`src/gt4r/menu/runtime.cpp`, `widgets.cpp`, `widget_classes.cpp`, about 4,300 lines).
-3. **Menu layouts**: parser translated, with the Beta's property names (`packable`, `pack_children`, `pack_type_*`,
-   `inner_pad_*`). Next: the packing pass (`packing.cpp`, 350 lines).
-4. **Pictures and text**: `gpb1`/`gpb2` packs, `RT03` text, fonts.
-5. **Window and drawing**: SDL3 or wgpu, a 2D pipeline for the menus.
-6. **Menu flow to the Arcade's course list, car list and grid.**
-7. **Settings and saves**: PS2 memory card images in and out.
-8. Later: 3D models of cars and courses, then a race.
+| # | Step | State |
+|---|---|---|
+| 1 | Disc layer | **Done** |
+| 2 | Menu scripts | **Interpreter done**, game's classes next |
+| 3 | Menu layouts | Parser done, packing next |
+| 4 | Pictures and text | Not started |
+| 5 | Window and drawing | Not started (graphics library undecided) |
+| 6 | Menu flow to the Arcade | Not started |
+| 7 | Settings and saves | Not started |
+| 8 | Cars, courses, a race | Later |
+
+## 1. Disc layer (done)
+
+ISO 9660, the volume's file index, packed files, the boot ELF as the program. Checked on a Spec II 1.10 image: 26,891
+files, 16,558 packed, a program of 6,504,956 bytes.
+
+## 2. Menu scripts
+
+Done: the `.adc` reader (versions 5 and 7), the PS2 float model, the game's float printing, and the interpreter
+([SCRIPTS.md](SCRIPTS.md)). 611 of the 615 scripts run their top level with stand-ins; the boot project builds the
+course list.
+
+Next: the game's own classes the scripts call (`MManager`, widgets, lists, focus, keys), from GT4 Revisited's
+`src/gt4r/menu/runtime.cpp`, `widgets.cpp` and `widget_classes.cpp` (about 4,300 lines). The check: the page sequence under
+simulated keys equals the C++'s, and the four scripts that still stop run to their end.
+
+Also wanted before going further: a comparison with the C++ original (the same scripts run on both, the final values
+compared), to close the one fidelity point not yet proven.
+
+## 3. Menu layouts
+
+The parser is translated, with the Beta's property names (`packable`, `pack_children`, `pack_type_*`, `inner_pad_*`);
+77 layouts with 17,041 widgets parse. Next: the packing pass (`packing.cpp`, about 350 lines). The check: the "Welcome to
+Spec II" dialog at the right size.
+
+## 4. Pictures and text
+
+`gpb1`/`gpb2` picture packs, `RT03` text, fonts.
+
+## 5. Window and drawing
+
+A 2D pipeline for the menus. The graphics library is not decided: SDL3 with Vulkan (closer to the C++) or wgpu
+(cross-platform, common in Rust).
+
+## 6. Menu flow to the Arcade
+
+The database, the course list, the car list and the grid.
+
+## 7. Settings and saves
+
+The game's own memory card folder, and import from a PS2 memory card image (`Mcd001.ps2`).
+
+## 8. Later
+
+PCSX2 texture pack and menu sound; 3D models of cars and courses; then a race.

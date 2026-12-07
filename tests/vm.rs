@@ -755,7 +755,8 @@ fn disc_scripts_run() {
     for e in &first_errors {
         eprintln!("  {e}");
     }
-    assert!(ran > 0 && stopped * 20 <= ran);
+    // Spec II 1.10: the four that stop need the game's own classes (config-tt, GT4Application, arcade, gtmode).
+    assert_eq!((ran, stopped, unreadable), (611, 4, 5));
 }
 
 #[test]

@@ -1,0 +1,51 @@
+# Developing
+
+## Before a commit
+
+```bash
+cargo fmt --check                                      # rustfmt.toml: width 120
+cargo clippy --release --all-targets                   # should print no warnings
+cargo test --release                                   # 30 tests, no disc
+GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # with the disc: the numbers in README.md
+```
+
+If `cargo fmt` or `cargo clippy` is missing: `rustup component add rustfmt clippy`.
+
+## Tests that need a disc
+
+They return at once, and pass, when `GT4RS_DISC` is not set. That is on purpose (the repository has no game data), but it
+means a green `cargo test` alone says nothing about the disc. Run the second command above before relying on a change to
+the readers or the interpreter.
+
+The expected numbers are for a Spec II 1.10 image: 26,891 files, 16,558 packed, program 6,504,956 bytes at `0x100000`,
+615 scripts / 605,394 instructions / 6,471 functions, 611 scripts that run their top level.
+
+## Translating a file from GT4 Revisited
+
+GT4 Revisited is MIT licensed, and the license requires keeping its copyright notice. For every translated file:
+
+1. Start it with `// Translated from GT4 Revisited <path in their repository>` and their copyright line (copy the header of
+   `src/vm.rs`).
+2. Add it to the table in [NOTICE.md](../NOTICE.md).
+3. Translate the logic, the operators and the messages faithfully; redesign the ownership for Rust
+   ([ARCHITECTURE.md](ARCHITECTURE.md)).
+4. Port the original's test (`tests/test_*.cpp`) to `tests/<name>.rs`, one to one, and run it with and without a disc.
+5. Update [ROADMAP.md](ROADMAP.md) and the status in [README.md](../README.md).
+
+Files that are not translations (the disc layer, `adc.rs`) must not carry that header.
+
+## Sources that must not be read
+
+The authors of these projects forbid AI use of them. Do not read or use them, and do not copy from them:
+
+- Nenkai/PDTools
+- Nenkai/GTPS2ModelTool
+
+Do not read The Cutting Room Floor either. Prefer facts checked on a real disc over facts from the internet.
+
+## What a change to the interpreter should keep
+
+- Messages and operator behaviour match the original; if one is changed on purpose, say why in a comment.
+- A native never holds a `RefCell` borrow across a call into `Vm`.
+- A new native class goes in as a native module (`Vm::add_native_module`), so `REQUIRE` finds it, and removes entries from
+  `vm.stub_uses` when it replaces a stand-in.

@@ -48,5 +48,5 @@ fn spec2_every_layout_parses() {
         widgets += w.count();
     }
     println!("{n} layouts, {widgets} widgets");
-    assert!(n > 40 && widgets > 10_000);
+    assert_eq!((n, widgets), (77, 17_041));
 }
