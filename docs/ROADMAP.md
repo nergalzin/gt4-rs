@@ -7,7 +7,7 @@ Arcade, saves and the PCSX2 texture pack.
 | # | Step | State |
 |---|---|---|
 | 1 | Disc layer | **Done** |
-| 2 | Menu scripts | Interpreter, native objects, widgets and **widget classes done**; actors, runtime and game objects next |
+| 2 | Menu scripts | Interpreter, native objects, widgets, widget classes and **actors done**; runtime and game objects next |
 | 3 | Menu layouts | **Packing done** (14 widgets wait for fonts) |
 | 4 | Pictures and text | Not started |
 | 5 | Window and drawing | Not started (graphics library undecided) |
@@ -35,7 +35,7 @@ lines for all of it was low, because the four scripts that still stop need the g
 | Part | Lines | What it is |
 |---|---|---|
 | `widget_classes.cpp` | 2,216 (done but the 3D side) | Done: the classes' behaviour and the table of members a script reaches, both compared against the C++ port; left behind hooks: the car model, picture sizes, text measure, the photo mode and camera faces |
-| `actors.cpp` | 930 | Actors (fade, move, blink), transitions, watchers |
+| `actors.cpp` | 930 (done) | Actors (fade, move, blink, ...), transitions, watchers ([ACTORS.md](ACTORS.md)); compared against the C++ port |
 | `runtime.cpp` | 1,417 | The runtime: booting, events and keys, focus, the frame |
 | `game_natives.cpp`, `game.cpp` and what they need | 2,600 and more | `main::game`, `MGame`, `MSystem`, ...: the objects the four scripts that stop are waiting for |
 

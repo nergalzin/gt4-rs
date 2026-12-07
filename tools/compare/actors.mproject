@@ -1,0 +1,23 @@
+Project {
+  name string {"Actors"}
+  children [1] {
+    RootWindow { name string {"Pg"} has_script digit {1} geometry rectangle {0 0 640 480} children [11] {
+      ColorFace { name string {"F"} geometry rectangle {10 20 100 50} color [1] { RGBA {200 100 50 255} } }
+      ImageFace { name string {"I"} geometry rectangle {30 40 60 30} }
+      TextFace { name string {"T"} geometry rectangle {0 100 200 20} text string {"Hello world, actors"} }
+      Composite { name string {"Spot"} geometry rectangle {10 300 40 40} }
+      Composite { name string {"Anchor"} geometry rectangle {200 100 30 30} }
+      Button { name string {"B"} geometry rectangle {100 150 50 20} children [1] {
+        ColorFace { name string {"Active"} geometry rectangle {0 0 50 20} color [1] { RGBA {255 255 255 128} } } } }
+      Button { name string {"Focus"} geometry rectangle {400 200 60 30} }
+      Button { name string {"Focus2"} geometry rectangle {100 400 80 30} }
+      Composite { name string {"Box"} geometry rectangle {300 300 120 60} children [1] {
+        Button { name string {"Inner"} geometry rectangle {70 10 30 20} } } }
+      Button { name string {"Sw"} geometry rectangle {300 100 80 40} children [3] {
+        ColorFace { name string {"base"} geometry rectangle {0 0 80 40} color [1] { RGBA {1 2 3 255} } }
+        TextFace { name string {"text"} geometry rectangle {0 0 80 40} text string {"Go"} }
+        ColorFace { name string {"ring"} geometry rectangle {0 0 80 40} color [1] { RGBA {9 9 9 255} } } } }
+      Composite { name string {"Pad"} geometry rectangle {0 0 10 10} }
+    } }
+  }
+}

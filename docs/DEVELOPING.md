@@ -5,7 +5,7 @@
 ```bash
 cargo fmt --check                                      # rustfmt.toml: width 120
 cargo clippy --release --all-targets                   # should print no warnings
-cargo test --release                                   # 64 tests, no disc
+cargo test --release                                   # 71 tests, no disc
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # with the disc: the numbers in README.md
 ```
 
@@ -32,7 +32,8 @@ rectangle after packing four projects (`probe_packing.cpp`, `examples/packing_du
 projects (`probe_widgets.cpp`, `examples/widget_dump.rs`), and their select boxes and focus search (`probe_classes.cpp`,
 `examples/class_dump.rs`), keys and frames driven on their classes (`probe_keys.cpp`, `examples/key_dump.rs`, with
 `synthetic.mproject` for the scrolling classes), and every member the classes register (`probe_members.cpp`, `examples/member_dump.rs`,
-`member_names.txt`). It says `identical` or lists what
+`member_names.txt`), and actors, transitions and watchers driven by a script (`probe_actors.cpp`, `examples/actor_dump.rs`,
+`actor_script.txt`, `actors.mproject`). It says `identical` or lists what
 differs (the dumps are left in `$TMPDIR/gt4rs-compare` for `diff -r`). Run it after any change to `src/vm.rs`, `src/packing.rs`, `src/widget.rs` or `src/classes.rs`. It
 needs a C++ compiler and a built GT4 Revisited; it is not part of `cargo test`.
 

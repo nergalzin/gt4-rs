@@ -25,7 +25,7 @@ use std::rc::Rc;
 type W = Rc<LiveWidget>;
 
 /// C++'s std::clamp: a range the wrong way round does not stop the program (f32::clamp panics on one).
-fn clamp(v: f32, lo: f32, hi: f32) -> f32 {
+pub(crate) fn clamp(v: f32, lo: f32, hi: f32) -> f32 {
     if v < lo {
         lo
     } else if hi < v {

@@ -3,6 +3,7 @@
 //! Layers, bottom up: [`iso`] (the disc's file system), [`vol`] (GT4.VOL's file index), [`elf`] (the boot program),
 //! [`adc`] (the menus' compiled scripts). [`disc::Disc`] ties them together.
 
+pub mod actors;
 pub mod adc;
 pub mod classes;
 pub mod disc;

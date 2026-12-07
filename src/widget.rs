@@ -85,8 +85,15 @@ pub trait RuntimeHooks {
     /// `widget.index = i`; `notify`: the script's onValueChanged is called.
     fn set_index(&self, _w: &Rc<LiveWidget>, _index: i32, _notify: bool) {}
     fn children_changed(&self, _w: &Rc<LiveWidget>) {}
-    /// `widget.actor = actor` (nil takes it away).
-    fn attach_actor(&self, _w: &Rc<LiveWidget>, _actor: &Value) {}
+    /// An actor given to a widget: the runtime steps it each picture from now on.
+    fn track_actor(&self, _actor: Rc<dyn Heap>) {}
+    /// A watcher appended: the runtime counts its frames and calls its function when due (`actors::step_watcher`).
+    fn add_watcher(&self, _watcher: Rc<dyn Heap>) {}
+    fn remove_watcher(&self, _watcher: &dyn Heap) {}
+    /// Prologue's license buttons' colours (`MSwitchActor`); none outside Prologue.
+    fn switch_colors(&self) -> Option<crate::actors::SwitchColors> {
+        None
+    }
     /// One call of `main::sound` (or of its `midi` and `stream` objects): `sound("sound", "play", ["cursor"])`.
     fn sound(&self, _object: &str, _method: &str, _args: &[Value]) {}
     /// The widget's script function `name` called now (when it has one).
@@ -1213,10 +1220,8 @@ fn common_member(w: &Rc<LiveWidget>, n: &str) -> Option<Rc<dyn Reference>> {
                 None => Value::Nil,
             };
             let write: Box<dyn Fn(&Value)> = Box::new(move |v| {
-                if let Some(s) = wr.upgrade()
-                    && let Some(h) = s.hooks()
-                {
-                    h.attach_actor(&s, v);
+                if let Some(s) = wr.upgrade() {
+                    crate::actors::attach_actor(&s, v);
                 }
             });
             let a: Rc<dyn Reference> = Accessor::new(read, Some(write));
@@ -1234,9 +1239,7 @@ fn common_member(w: &Rc<LiveWidget>, n: &str) -> Option<Rc<dyn Reference>> {
         "setActor" => {
             let w = w.clone();
             return Some(func(Box::new(move |_, _, a| {
-                if let Some(h) = w.hooks() {
-                    h.attach_actor(&w, a.first().unwrap_or(&Value::Nil));
-                }
+                crate::actors::attach_actor(&w, a.first().unwrap_or(&Value::Nil));
                 Ok(Value::Nil)
             })));
         }

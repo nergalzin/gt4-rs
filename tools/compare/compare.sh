@@ -4,6 +4,7 @@
 #   - the rectangle of every widget after packing each page of four projects (retail rules);
 #   - the live widgets of those pages: every attribute a script can read, after building, packing, resizing, copying, appending
 #     and renaming;
+#   - the actors, transitions and watchers, driven by a script of commands (what each answers, the page after it);
 #   - every member the classes register, called on every widget of those pages (what it answers and the state after);
 #   - the select boxes' layout, the focus search (candidates, first focus) and the visible conditions on those pages.
 #
@@ -71,7 +72,16 @@ export GT4_NAMES="$here/member_names.txt"
 (cd "$root" && cargo build --release --example member_dump 2> /dev/null)
 "$root/target/release/examples/member_dump" "$iso" > "$work/m_rs.txt" 2> /dev/null
 
-# 8. Compare.
+# 8. Actors, transitions, watchers: tools/compare/actor_script.txt drives them on a page made for it (actors.mproject), as the retail
+#    game and as Prologue: what each command answers, the page after it, every picture of a transition.
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_actors.cpp" -o "$work/probe_actors" "${libs[@]}" -lm
+export GT4_ACTORS_LAYOUT="$here/actors.mproject" GT4_ACTORS_SCRIPT="$here/actor_script.txt"
+"$work/probe_actors" > "$work/a_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example actor_dump 2> /dev/null)
+"$root/target/release/examples/actor_dump" > "$work/a_rs.txt" 2> /dev/null
+
+# 9. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -120,6 +130,14 @@ if cmp -s "$work/m_cpp.txt" "$work/m_rs.txt"; then
 else
     echo "members:  DIFFERENT. First lines that differ:"
     diff "$work/m_cpp.txt" "$work/m_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
+    status=1
+fi
+lines=$(wc -l < "$work/a_cpp.txt")
+if cmp -s "$work/a_cpp.txt" "$work/a_rs.txt"; then
+    echo "actors:   identical: $lines lines (every actor, transition and watcher: what each command answers, the page after it)"
+else
+    echo "actors:   DIFFERENT. First lines that differ:"
+    diff "$work/a_cpp.txt" "$work/a_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
     status=1
 fi
 exit $status
