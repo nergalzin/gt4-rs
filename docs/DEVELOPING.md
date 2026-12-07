@@ -5,7 +5,7 @@
 ```bash
 cargo fmt --check                                      # rustfmt.toml: width 120
 cargo clippy --release --all-targets                   # should print no warnings
-cargo test --release                                   # 30 tests, no disc
+cargo test --release                                   # 37 tests, no disc
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # with the disc: the numbers in README.md
 ```
 
@@ -26,13 +26,15 @@ The expected numbers are for a Spec II 1.10 image: 26,891 files, 16,558 packed, 
 tools/compare/compare.sh "GT4-SPECII-1.10.iso" ~/path/to/GT4-revisited     # the C++ project, built in its build/
 ```
 
-It compiles `tools/compare/probe.cpp` against the C++ project's own build, runs every script's top level on both
-interpreters (`probe.cpp` and `examples/script_dump.rs` write the same format), and says `identical` or lists the scripts
-that differ (the dumps are left in `$TMPDIR/gt4rs-compare` for `diff -r`). Run it after any change to `src/vm.rs`. It
+It compiles two probes against the C++ project's own build and runs them next to this crate's examples, which write the
+same format: every script's top level on both interpreters (`probe.cpp`, `examples/script_dump.rs`), and every widget's
+rectangle after packing four projects (`probe_packing.cpp`, `examples/packing_dump.rs`). It says `identical` or lists what
+differs (the dumps are left in `$TMPDIR/gt4rs-compare` for `diff -r`). Run it after any change to `src/vm.rs` or `src/packing.rs`. It
 needs a C++ compiler and a built GT4 Revisited; it is not part of `cargo test`.
 
-It compares what the top levels do, not every code path: see the last paragraph of the comparison section in
-[SCRIPTS.md](SCRIPTS.md).
+For the scripts it compares what the top levels do, not every code path: see the last paragraph of the comparison section in
+[SCRIPTS.md](SCRIPTS.md). The packing comparison uses the retail rules, which are the C++ port's; the Spec II rules
+(`Rules::Beta`) have no counterpart there.
 
 ## Translating a file from GT4 Revisited
 

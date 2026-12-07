@@ -535,10 +535,69 @@ impl Widget {
         Some(at)
     }
 
+    /// A face (`is_face`: the ...Face classes, unless the layout says; the bit 13 of the program's flags word).
+    /// Translated from GT4 Revisited `src/gt4r/menu/widgets.cpp` `is_face`.
+    pub fn is_face(&self) -> bool {
+        if self.has("is_face") {
+            return self.number("is_face", 0.0) != 0.0;
+        }
+        self.ty.len() >= 4 && self.ty.ends_with("Face")
+    }
+
+    /// Whether the layout leaves it visible (`runtime.h` `LiveWidget::visible`).
+    pub fn visible(&self) -> bool {
+        !self.has("visible") || self.number("visible", 0.0) != 0.0
+    }
+
+    /// A number property set, as the runtime's `set_property` does for a number: `x`, `y`, `w`, `h` (also `width`, `height`)
+    /// are the geometry's parts, made first when the widget has none (it filled its parent: it keeps that size, `filled`);
+    /// any other name is a `digit` property. Translated from GT4 Revisited `src/gt4r/menu/widgets.cpp`
+    /// `LiveWidget::set_property`.
+    pub fn set_number(&mut self, name: &str, value: f32, filled: (f32, f32)) {
+        let index = match name {
+            "x" => Some(0),
+            "y" => Some(1),
+            "w" | "width" => Some(2),
+            "h" | "height" => Some(3),
+            _ => None,
+        };
+        let text = number_text(value);
+        if let Some(i) = index {
+            if !self.has("geometry") {
+                let made = self.property_mut("geometry", "rectangle");
+                made.ty = "rectangle".into();
+                made.values = vec!["0".into(), "0".into(), number_text(filled.0), number_text(filled.1)];
+            }
+            let g = self.property_mut("geometry", "rectangle");
+            g.values.resize(4, "0".into());
+            g.values[i] = text;
+            return;
+        }
+        let p = self.property_mut(name, "digit");
+        p.ty = "digit".into();
+        p.values = vec![text];
+        p.is_list = false;
+        p.items.clear();
+    }
+
+    fn property_mut(&mut self, name: &str, ty: &str) -> &mut Property {
+        if let Some(at) = self.properties.iter().position(|p| p.name == name) {
+            return &mut self.properties[at];
+        }
+        self.properties.push(Property { name: name.to_string(), ty: ty.to_string(), ..Property::default() });
+        self.properties.last_mut().expect("just pushed")
+    }
+
     /// Itself and every widget below.
     pub fn count(&self) -> usize {
         1 + self.properties.iter().flat_map(|p| p.widgets.iter()).map(Widget::count).sum::<usize>()
     }
+}
+
+/// A number as a layout property holds it: the digits that read back as the very same float (the original writes an integer as
+/// one and any other number with 9 significant digits; Rust's shortest form reads back the same).
+pub fn number_text(v: f32) -> String {
+    format!("{v}")
 }
 
 #[cfg(test)]

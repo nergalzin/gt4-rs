@@ -5,14 +5,15 @@ data or assets: everything is read at runtime from a disc image you made from yo
 
 ## Status
 
-**Phase 2 of 8: the menus' scripts run; nothing is drawn yet.** There is no window and the game cannot be played.
+**Phase 3 of 8: the menus' scripts run and their boxes are packed; nothing is drawn yet.** There is no window and the game cannot be played.
 
 | Works now | Not yet |
 |---|---|
 | Opens a Spec II 1.10 image; lists and extracts its files (also the packed ones) | The game's own menu classes (`MManager`, widgets, lists) |
-| Reads the game program, all 615 menu scripts and all 77 menu layouts | Layout packing, pictures, text, fonts |
+| Reads the game program, all 615 menu scripts and all 77 menu layouts | Pictures, text, fonts |
 | The PS2's float arithmetic and the game's float printing | A window, drawing, sound, input |
 | A script interpreter: 611 of the 615 scripts run their top level, and the boot project builds the course list | Saves, the PCSX2 texture pack, the Arcade flow |
+| Layout packing: the boxes' rectangles, by the retail rules (as the C++ port) and by Spec II's | Text measuring (14 dialogs wait for it) |
 
 The plan, step by step, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -68,7 +69,7 @@ interpreter's API.
 ## Tests
 
 ```bash
-cargo test --release                                   # no disc needed (30 tests)
+cargo test --release                                   # no disc needed (37 tests)
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # also the tests that read a Spec II 1.10 image
 ```
 
@@ -76,8 +77,9 @@ On a Spec II 1.10 image the disc tests check 26,891 files (16,558 packed), a pro
 615 scripts with 605,394 instructions and 6,471 functions (all read), 77 layouts, and that 611 of the 615 scripts run
 their top level.
 
-`tools/compare/compare.sh` runs the same scripts on GT4 Revisited's C++ interpreter and on this one and compares what
-they leave behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 agree.
+`tools/compare/compare.sh` runs the same work on GT4 Revisited's C++ code and on this crate and compares what they leave
+behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 scripts agree, and so do the
+rectangles of 3,855 packed widgets.
 
 ## Documentation
 
@@ -86,6 +88,7 @@ they leave behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The eight steps, what is done and what is next |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The layers, the modules, and why the code is shaped as it is |
 | [docs/SCRIPTS.md](docs/SCRIPTS.md) | The script interpreter: values, operators, tasks that wait, stand-ins, API |
+| [docs/PACKING.md](docs/PACKING.md) | How the menus' boxes place their children; the retail and the Spec II rules |
 | [docs/ADC.md](docs/ADC.md) | The compiled script format (`.adc`), versions 5 and 7 |
 | [docs/DEVELOPING.md](docs/DEVELOPING.md) | Checks to run, comparing with the C++ original, how to translate a file, which sources may not be read |
 | [NOTICE.md](NOTICE.md) | Which files are translations of GT4 Revisited / GT3 Revisited |

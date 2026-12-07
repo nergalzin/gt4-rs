@@ -8,7 +8,7 @@ Arcade, saves and the PCSX2 texture pack.
 |---|---|---|
 | 1 | Disc layer | **Done** |
 | 2 | Menu scripts | **Interpreter done**, game's classes next |
-| 3 | Menu layouts | Parser done, packing next |
+| 3 | Menu layouts | **Packing done** (14 widgets wait for fonts) |
 | 4 | Pictures and text | Not started |
 | 5 | Window and drawing | Not started (graphics library undecided) |
 | 6 | Menu flow to the Arcade | Not started |
@@ -35,13 +35,17 @@ interpreters, and the same four stop. It covers only what the top levels run; se
 
 ## 3. Menu layouts
 
-The parser is translated, with the Beta's property names (`packable`, `pack_children`, `pack_type_*`, `inner_pad_*`);
-77 layouts with 17,041 widgets parse. Next: the packing pass (`packing.cpp`, about 350 lines). The check: the "Welcome to
-Spec II" dialog at the right size.
+Done: the parser (the Beta's property names too; 77 layouts with 17,041 widgets) and the packing pass
+([PACKING.md](PACKING.md), from `packing.cpp`). Every rectangle of the 3,855 widgets of four projects equals the C++ port's
+(`tools/compare/compare.sh`). Against the layouts' saved rectangles, the retail rules leave 160 of them elsewhere on Spec II;
+the Beta rules, a change made here, leave 14, all dialogs that look to be sized by a measured text (not proven; they wait for step 4's fonts).
+
+Not done: the check by eye of the Spec II dialogs, which needs drawing (step 5).
 
 ## 4. Pictures and text
 
-`gpb1`/`gpb2` picture packs, `RT03` text, fonts.
+`gpb1`/`gpb2` picture packs, `RT03` text, fonts. Fonts also close step 3: a text face's measured size (`PackHost::measure_text`)
+is what the 14 dialogs still need.
 
 ## 5. Window and drawing
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs every readable script's top level on GT4 Revisited's C++ interpreter and on this crate's, and compares what each
-# leaves (status, instructions run, stand-in uses, the whole state of the interpreter, error messages).
+# Runs the same work on GT4 Revisited's C++ code and on this crate's, and compares what each leaves:
+#   - every readable script's top level (status, instructions run, stand-in uses, the whole state of the interpreter, errors);
+#   - the rectangle of every widget after packing each page of four projects (retail rules).
 #
 #   tools/compare/compare.sh <disc.iso> <GT4-revisited folder, already built with cmake/ninja in build/>
 #
@@ -27,13 +28,30 @@ c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" 
 (cd "$root" && cargo build --release --example script_dump 2> /dev/null)
 "$root/target/release/examples/script_dump" "$iso" "$work/rs" > "$work/rs.tsv"
 
-# 3. Compare.
+# 3. Layout packing: every widget's rectangle after packing each page of four projects (retail rules, as the C++ port).
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_packing.cpp" -o "$work/probe_packing" "${libs[@]}" -lm
+"$work/probe_packing" "$iso" > "$work/pack_cpp.tsv" 2> /dev/null
+(cd "$root" && cargo build --release --example packing_dump 2> /dev/null)
+"$root/target/release/examples/packing_dump" "$iso" > "$work/pack_rs.tsv"
+
+# 4. Compare.
+status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
-    echo "identical: $total scripts, every column and every state dump"
+    echo "scripts:  identical: $total scripts, every column and every state dump"
 else
-    echo "DIFFERENT. Scripts that differ:"
+    echo "scripts:  DIFFERENT. Scripts that differ:"
     diff "$work/cpp.tsv" "$work/rs.tsv" | grep '^[<>]' | cut -f1,2 | sort -u | head -40
     echo "(dumps in $work/cpp and $work/rs: diff -r)"
-    exit 1
+    status=1
 fi
+widgets=$(wc -l < "$work/pack_cpp.tsv")
+if cmp -s "$work/pack_cpp.tsv" "$work/pack_rs.tsv"; then
+    echo "packing:  identical: $widgets widgets, every rectangle to the bit"
+else
+    echo "packing:  DIFFERENT. First widgets that differ:"
+    diff "$work/pack_cpp.tsv" "$work/pack_rs.tsv" | grep '^[<>]' | head -10
+    status=1
+fi
+exit $status

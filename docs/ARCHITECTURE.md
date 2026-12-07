@@ -1,6 +1,6 @@
 # Architecture
 
-How the code is laid out as of phase 2 (the script interpreter), and why. Update this file when a layer is added.
+How the code is laid out as of phase 3 (the script interpreter and the layout packing), and why. Update this file when a layer is added.
 
 ## Layers, bottom up
 
@@ -17,6 +17,7 @@ How the code is laid out as of phase 2 (the script interpreter), and why. Update
    float_text.rs  the game's own printf for floats ("%f" of 0.5 is "0.499999")
         |
    vm.rs        the script interpreter, built on adc, ee_float and float_text
+   packing.rs   the boxes' packing over a layout's widget tree (through the PackHost trait)
         |
    (next)       the game's menu classes, packing, drawing: see ROADMAP.md
 ```
@@ -28,7 +29,7 @@ Everything below `vm.rs` is a pure function of bytes: no globals, no I/O except 
 | File | Origin |
 |---|---|
 | `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs`, `tools/compare/probe.cpp` | Written here from the documented formats, checked on a real disc |
-| `float_text.rs`, `layout.rs`, `vm.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
+| `float_text.rs`, `layout.rs`, `vm.rs`, `packing.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
 
 ## Design decisions
 
@@ -53,6 +54,10 @@ natives to write is found, and how the 611 of 615 figure was measured. See [SCRI
 **Single-threaded on purpose.** `Value` uses `Rc`, so it is not `Send`. The stub mode is a thread-local. Tests run each
 interpreter on its own test thread.
 
+**The runtime's widget is not needed to pack.** The original packs its `LiveWidget`, which is the menu runtime. Here packing
+works over the `PackHost` trait (a widget's layout data, children, parent, setting a number), so it was translated and checked
+before the runtime exists; the runtime's widget will implement the trait. See [PACKING.md](PACKING.md).
+
 ## Errors
 
 - `gt4rs::Error` (I/O or format) for the disc and the readers.
@@ -61,5 +66,5 @@ interpreter on its own test thread.
 
 ## Not done yet
 
-The game's menu classes (`MManager`, widgets, lists, focus, keys), layout packing, pictures and text, drawing, saves.
+The game's menu classes (`MManager`, widgets, lists, focus, keys), pictures and text, drawing, saves.
 Race physics and the computer drivers are out of scope. See [ROADMAP.md](ROADMAP.md).

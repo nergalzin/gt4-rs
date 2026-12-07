@@ -10,6 +10,7 @@ pub mod elf;
 pub mod float_text;
 pub mod iso;
 pub mod layout;
+pub mod packing;
 pub mod vm;
 pub mod vol;
 
