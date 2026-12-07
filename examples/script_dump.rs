@@ -76,12 +76,11 @@ fn walk(m: &Rc<Module>, seen: &mut HashSet<*const Module>, out: &mut String) {
         let _ = writeln!(out, "  {k} = {}", dump(v, 4));
     }
     for (_, v) in &members {
-        if let Value::Module(_) = v {
-            if let Some(sub) = v.as_module() {
-                if sub.parent.upgrade().is_some_and(|p| Rc::ptr_eq(&p, m)) {
-                    walk(&sub, seen, out);
-                }
-            }
+        if let Value::Module(_) = v
+            && let Some(sub) = v.as_module()
+            && sub.parent.upgrade().is_some_and(|p| Rc::ptr_eq(&p, m))
+        {
+            walk(&sub, seen, out);
         }
     }
 }
