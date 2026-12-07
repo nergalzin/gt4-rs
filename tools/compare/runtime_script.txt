@@ -1,0 +1,1150 @@
+# The menu runtime driven on synthetic.mproject. Both probes read this file (tools/compare/probe_runtime.cpp, examples/runtime_dump.rs).
+#   def <widget> <function> <step>...   a handler: log:<text> ret:<n> sync:<seconds> push:<Page> start:<Page,Page> close[:<Page>] finish
+#                                       loop leave focus:<widget> queue:<widget>:<function> key:<key> take:<key> flush
+#   open <Page> [push]   close [<Page>]   finish   focus <widget>   key <name> [repeat]   take <key>   pad <hex mask> [stick]
+#   update <n>   settle [<frames>]   event <Label> <widget> [<key>]   scripted <widget> <function>   ctx <member> <int>   ask <member>
+#   watch <id> <widget> <function> <interval>   wremove <id>   wappend <id>   (an MScriptWatcher whose function is the widget's)
+#   prop <widget> <name> <type> <value>   unfocus <widget>   defval <widget> <name> <int>   ctxf <member> <float>
+#   make <id> <Class> [args]   call <id> <method> [args]   callctx <method> [args]   setctx <member> <value|$id>   attach <id> <widget>
+#   ready <0|1>   shown <0|1>   (what transition_ready / transition_shown answer)
+#   (handler steps also: ctxsync:<seconds> wremove:<id> wappend:<id>)
+# --- handlers of the first page
+def Syn onInitialize log:init-Syn
+def Syn onFinalize log:fin-Syn
+def Syn onUnload log:unload-Syn
+def Syn onLoad log:load-Syn
+def Syn onActivate log:activate-Syn-page ret:0
+def Syn onCancel log:cancel-Syn-page
+def Syn onFocusEnter log:enter-Syn ret:0
+def Syn onFocusLeave log:leave-Syn
+def Syn onEnter log:cursor-enter-Syn
+def Syn onLeave log:cursor-leave-Syn
+def Syn/Wide/r1 onActivate log:activate-r1 ret:1
+def Syn/Wide/r2 onActivate log:activate-r2 sync:0.5 log:after-wait push:Syn2
+def Syn/Wide/r3 onKeyPress log:key-r3 ret:1
+def Syn/Wide onKeyPress log:key-Wide
+def Syn/Wide/r4 onKeyRelease log:release-r4 ret:1
+def Syn/Wide onKeyRelease log:release-Wide
+def Syn/Tall/t0 onActivate log:activate-t0 push:Syn2 loop
+def Syn/Tall/t1 onFocusEnter log:enter-t1 ret:1
+def Syn/Tall/t1 onFocusLeave log:leave-t1
+def Syn/Tall onFocusEnter log:enter-Tall
+def Syn/Wide/r0 onCancel log:cancel-r0 ret:1
+def Syn/Wide/r0 onFocusEnter log:enter-r0
+open Syn
+update 3
+settle
+# focus and the keys through the page's own search
+key right
+update 2
+key right
+update 2
+key down
+settle
+key left
+key up
+settle
+# accept goes up the chain: the widget's own onActivate, a number ends it
+focus Syn/Wide/r1
+update 2
+key accept
+settle
+focus Syn/Wide/r0
+update 1
+key cancel
+settle
+key accept
+settle
+# a script's key handler that deals with it, and one that does not
+focus Syn/Wide/r3
+update 1
+key right
+settle
+key left
+settle
+focus Syn/Wide/r2
+update 2
+key up
+settle
+# a handler that waits holds the thread: keys are not taken while it waits
+focus Syn/Wide/r2
+update 1
+key accept
+update 5
+key down
+update 20
+take down
+update 30
+settle
+ask getCurrentPage
+# the dialog's own event loop
+def Syn2 onInitialize log:init-Syn2
+def Syn2 onFinalize log:fin-Syn2
+def Syn2/Menu onKeyPress log:key-Menu
+def Syn2/Slide onKeyPress log:key-Slide
+def Syn2/Text onActivate log:activate-text leave
+close Syn2
+settle
+open Syn
+update 2
+focus Syn/Tall/t0
+update 1
+key accept
+update 3
+focus Syn2/Text
+update 1
+key up
+update 2
+key accept
+settle
+# pad: a release is a key
+pad 20
+update 1
+pad 0
+update 2
+focus Syn/Wide/r4
+update 1
+pad 80
+pad 0
+update 1
+pad 4000
+pad 0
+update 1
+key left repeat
+update 1
+pad 8000 0.5
+ask getPadButtonState
+# events a script pushes
+event MActivateEvent Syn/Wide/r1
+update 1
+event MKeyPressEvent Syn/Wide/r3 right
+update 1
+event MKeyReleaseEvent Syn/Wide/r4 up
+update 1
+event MKeyPressEvent Syn/Wide/r0 accept
+update 1
+scripted Syn/Wide onKeyPress
+update 1
+def Syn/Wide myfunc log:myfunc-called
+scripted Syn/Wide myfunc
+update 1
+# queue_call and the event mask
+def Syn/Wide/r2 qfn log:queued
+def Syn/Wide/r0 onActivate log:act-r0-queues queue:Syn/Wide/r2:qfn
+focus Syn/Wide/r0
+update 1
+key accept
+settle
+ctx event_mask 0
+key down
+update 2
+pad 20
+pad 0
+ctx event_mask 1
+key down
+settle
+# watchers: due every N frames on the loop's turn, one call at a time; one that waits holds the next
+def Syn/Wide/r0 tick log:tick
+def Syn/Wide/r1 tock log:tock sync:0.2 log:tock-after
+def Syn/Wide/r2 tuck log:tuck queue:Syn/Wide/r0:tick
+open Syn
+update 4
+watch W1 Syn/Wide/r0 tick 3
+update 10
+watch W2 Syn/Wide/r1 tock 2
+update 30
+watch W3 Syn/Wide/r2 tuck 5
+update 20
+wremove W1
+update 10
+wremove W2
+wremove W3
+update 10
+wappend W1
+update 6
+settle
+# --- more: keys, buttons, transitions, nested loops, properties
+def Syn/Wide/r4 onActivate log:activate-r4 ret:0
+def Syn/Wide onActivate log:activate-Wide
+focus Syn/Wide/r4
+update 1
+key accept
+settle
+defval Syn/Tall/t3 onActivate 5
+focus Syn/Tall/t3
+update 1
+key accept
+settle
+focus Syn/Wide/r4
+update 2
+pad 40
+pad 0
+update 2
+pad 10
+pad 0
+update 2
+pad 100
+pad 800
+pad 0
+update 2
+pad 200
+pad 1000
+pad 0
+update 2
+pad 4000
+pad 0
+update 2
+pad 1
+pad 2
+pad 0
+pad 20
+pad 0
+take accept
+update 3
+key accept
+key right
+update 1
+settle
+ctxf event_mask 0.5
+key down
+update 2
+ctx event_mask 1
+callctx getPadButtonState 0
+callctx getPadButtonState 1
+callctx getLastPadButtonState 0
+callctx getPadAnalogChannel 0 0
+callctx getPadAnalogChannel 0 7
+callctx getLastPadAnalogChannel 0 0
+callctx getCommonPage ConfirmDialog
+callctx existGpbBinary x
+callctx loadGpb a b
+callctx unloadGpb a
+callctx translate Syn hello
+callctx getCursorProject
+callctx getPrelightWidget
+callctx getCurrentPage
+# no focus: accept and start on the page itself (Prologue's page takes Start)
+unfocus Syn
+update 2
+key accept
+settle
+key cancel
+settle
+key start
+settle
+key down
+settle
+focus Syn/Wide/r2
+update 2
+# page properties: music, the focus sound, the search
+prop Syn bgm string tune
+prop Syn navigate_sound string -
+open Syn2 push
+update 1
+close
+update 1
+key right
+key right
+update 2
+prop Syn navigate_sound string beep
+key left
+key down
+update 2
+prop Syn navigate_clip_angle digit 90
+prop Syn navigate_start_front digit 1
+key right
+key down
+key left
+key up
+update 2
+prop Syn navigate_wraparound digit 0
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+update 4
+open Syn push
+update 1
+key down
+key down
+key down
+key down
+key down
+update 4
+# lists and sliders in the second page
+open Syn2
+update 2
+focus Syn2/List
+update 1
+key down
+key down
+key up
+key right
+key left
+settle
+focus Syn2/Slide
+update 1
+key right
+key right
+key left
+settle
+focus Syn2/Menu
+update 1
+key accept
+settle
+key down
+settle
+key cancel
+settle
+# actors tracked once, transitions
+make A1 MFadeActor @Syn2/Text 1 0
+attach A1 Syn2/Text
+attach A1 Syn2/Menu
+update 12
+make T1 MCrossTransition
+setctx transition $T1
+call T1 panOutIn
+focus Syn2/Menu
+update 8
+focus Syn2/Text
+update 8
+settle
+call T1 panIn
+update 30
+settle
+make T2 MColorTransition
+setctx transition $T2
+def Syn2/Text onActivate log:go start:Syn
+focus Syn2/Text
+update 1
+call T2 panOut
+key accept
+update 25
+call T2 panIn
+update 30
+settle
+make A2 MFadeActor @Syn2/Menu 0 1
+attach A2 Syn2/Menu
+make T3 MColorTransition
+setctx transition $T3
+call T3 panOutIn
+ready 0
+open Syn2
+update 40
+ready 1
+update 20
+settle
+make T4 MCrossTransition
+setctx transition $T4
+call T4 panOutIn
+shown 0
+update 10
+focus Syn2/Menu
+shown 1
+ready 0
+update 30
+ready 1
+update 40
+settle
+setctx transition nil
+# nested event loops: the innermost is left first
+def Syn/Tall/t0 onActivate log:activate-t0 push:Syn2 loop
+def Syn2/Text onActivate log:in-text loop
+def Syn2/Slide onActivate log:in-slide leave
+open Syn
+update 2
+focus Syn/Tall/t0
+update 1
+key accept
+update 2
+focus Syn2/Text
+update 1
+key accept
+update 2
+focus Syn2/Slide
+update 1
+key accept
+update 3
+key accept
+update 3
+settle
+# the context's sync with no argument and with a tiny one
+def Syn/Wide/r1 onActivate log:s0 ctxsync:
+def Syn/Wide/r2 onActivate log:s1 ctxsync:0.001
+def Syn/Wide/r3 onActivate log:s2 ctxsync:0.5
+open Syn
+update 1
+focus Syn/Wide/r1
+update 1
+key accept
+update 2
+key down
+update 4
+focus Syn/Wide/r2
+update 1
+key accept
+update 1
+key down
+update 4
+focus Syn/Wide/r3
+update 1
+key accept
+update 3
+key down
+update 40
+key down
+update 4
+settle
+# a watcher removing another that is due, and an event queued while others wait
+def Syn/Wide/r0 w1fn log:w1 wremove:V2
+def Syn/Wide/r1 w2fn log:w2
+watch V1 Syn/Wide/r0 w1fn 2
+watch V2 Syn/Wide/r1 w2fn 2
+update 8
+wremove V1
+def Syn/Wide/r0 onActivate log:act-r0-queues queue:Syn/Wide/r2:qfn
+focus Syn/Wide/r0
+update 1
+key accept
+key right
+update 1
+settle
+def Syn/Wide myfunc log:myfunc-called
+def Syn/Wide/r0 onActivate log:act-r0-queues queue:Syn/Wide/r2:qfn
+focus Syn/Wide/r0
+update 1
+key accept
+scripted Syn/Wide myfunc
+update 1
+settle
+# --- long walks over the pages' widgets, with the search's own properties
+open Syn
+update 3
+key up
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key right
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key left
+update 2
+key left
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key left
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key right
+update 2
+prop Syn navigate_clip_angle digit 90
+key left
+update 2
+key left
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key left
+update 2
+key right
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key up
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key left
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key left
+update 2
+key right
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+prop Syn navigate_start_front digit 1
+key up
+update 2
+key up
+update 2
+key up
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key left
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key left
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key right
+update 2
+prop Syn navigate_wraparound digit 0
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key up
+update 2
+key left
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+prop Syn navigate_clip_angle digit 30
+prop Syn navigate_start_front digit 0
+prop Syn navigate_wraparound digit 1
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key left
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key up
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key left
+update 2
+key right
+update 2
+open Syn2
+update 3
+key left
+update 2
+key up
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key up
+update 2
+key up
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key right
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key down
+update 2
+prop Syn2 navigate_clip_angle digit 90
+key left
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key up
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key down
+update 2
+key left
+update 2
+key down
+update 2
+key down
+update 2
+key left
+update 2
+key left
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key up
+update 2
+key down
+update 2
+key right
+update 2
+key right
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key right
+update 2
+prop Syn2 navigate_wraparound digit 0
+key down
+update 2
+key down
+update 2
+key right
+update 2
+key left
+update 2
+key down
+update 2
+key left
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key up
+update 2
+key left
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key left
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key down
+update 2
+key up
+update 2
+key up
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key down
+update 2
+key left
+update 2
+key right
+update 2
+key up
+update 2
+key right
+update 2
+key up
+update 2
+# finish with events waiting
+def Syn/Wide/r0 fin1 queue:Syn/Wide/r2:qfn queue:Syn/Wide/r2:qfn finish
+scripted Syn/Wide/r0 fin1
+open Syn
+update 3
+# flush, finish
+def Syn/Wide/r1 onKeyPress flush log:flushed
+key right
+key down
+key up
+update 2
+open Syn2 push
+update 2
+close
+settle
+ask time_after_last_input
+ask cursor_visible
+ask transition
+finish
+update 3
+ask getCurrentPage
+key accept
+update 2
+open Syn
+settle 5

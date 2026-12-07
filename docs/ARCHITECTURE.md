@@ -19,6 +19,8 @@ How the code is laid out as of phase 3 (the script interpreter, the layout packi
    vm.rs        the script interpreter, built on adc, ee_float and float_text
    packing.rs   the boxes' packing over a layout's widget tree (through the PackHost trait)
    native.rs    objects of the program's own classes, as scripts see them
+   runtime.rs   the menu runtime: pages, the focus, keys, the event thread (the `&mut Vm` is the caller's)
+   project.rs   a project of the disc: its layout and its text
    actors.rs    actors, transitions, watchers (`MFadeActor`, `MColorTransition`, `MScriptWatcher`, ...)
    members.rs   the members a script reaches on a widget by its class (`widget_class_member`)
    classes.rs   the widget classes' own behaviour: option menu, bars, list box, select box, the focus search

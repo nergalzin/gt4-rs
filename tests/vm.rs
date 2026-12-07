@@ -773,3 +773,20 @@ fn disc_boot_project_courses() {
     assert_eq!(vm.lookup("BootProject::openConfirmDialog").unwrap().kind(), Kind::Function);
     let _: Option<Rc<Module>> = None;
 }
+
+/// A native at the top of a task that chains another native call keeps the task current while that call runs, so the call can
+/// wait (found by comparing the menu runtime with the C++ port: `context.sync` and `enterEventLoop` called this way).
+#[test]
+fn a_native_chained_at_the_top_of_a_task_can_wait() {
+    let mut vm = gt4rs::vm::Vm::new(None);
+    let waiter = gt4rs::vm::Vm::native("waiter", |vm, _, _| {
+        vm.wait(Box::new(|| false), None)?;
+        Ok(gt4rs::vm::Value::Nil)
+    });
+    let outer = gt4rs::vm::Vm::native("outer", move |vm, _, _| {
+        vm.then_call(&waiter, vec![], None)?;
+        Ok(gt4rs::vm::Value::Nil)
+    });
+    let task = vm.start(&outer, &[]);
+    assert_eq!(task.state, gt4rs::vm::TaskState::Waiting);
+}

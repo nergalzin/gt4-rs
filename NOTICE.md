@@ -14,8 +14,11 @@ license texts are in [LICENSE](LICENSE), as the license requires.
 |---|---|
 | `src/float_text.rs` | GT4 Revisited `src/gt4r/script/float_text.{h,cpp}` |
 | `src/vm.rs` | GT4 Revisited `src/gt4r/script/vm.{h,cpp}` (ownership redesigned for Rust) |
+| `tests/runtime.rs` | GT4 Revisited `tests/test_menu_run.cpp` (the first test, the event thread; the others are written here) |
 | `tests/vm.rs` | GT4 Revisited `tests/test_vm.cpp` |
 | `src/widget.rs` | GT4 Revisited `src/gt4r/menu/widgets.cpp` and the widget part of `src/gt4r/menu/runtime.h` (the module held inside the widget, `RuntimeHooks` and the packing on a copy are ours) |
+| `src/runtime.rs` | GT4 Revisited `src/gt4r/menu/runtime.{h,cpp}` (the interpreter is the caller's here; the parts that need the game's objects are not translated yet) |
+| `src/project.rs` | GT4 Revisited `src/gt4r/menu/project.{h,cpp}` (the layout, the text table and `translate`) |
 | `src/actors.rs` | GT4 Revisited `src/gt4r/menu/actors.cpp` |
 | `src/members.rs` | GT4 Revisited `src/gt4r/menu/widget_classes.cpp` (the second part: `widget_class_member`) |
 | `src/classes.rs` | GT4 Revisited `src/gt4r/menu/widget_classes.cpp` (the first part: option menu, bars, list box, select box, scroll window target, the focus search) |

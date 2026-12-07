@@ -6,7 +6,8 @@
 #     and renaming;
 #   - the actors, transitions and watchers, driven by a script of commands (what each answers, the page after it);
 #   - every member the classes register, called on every widget of those pages (what it answers and the state after);
-#   - the select boxes' layout, the focus search (candidates, first focus) and the visible conditions on those pages.
+#   - the select boxes' layout, the focus search (candidates, first focus) and the visible conditions on those pages;
+#   - the menu runtime: pages, the focus, keys and the pad, the event thread's waits and loops, watchers, the context's natives.
 #
 #   tools/compare/compare.sh <disc.iso> <GT4-revisited folder, already built with cmake/ninja in build/>
 #
@@ -81,7 +82,17 @@ export GT4_ACTORS_LAYOUT="$here/actors.mproject" GT4_ACTORS_SCRIPT="$here/actor_
 (cd "$root" && cargo build --release --example actor_dump 2> /dev/null)
 "$root/target/release/examples/actor_dump" > "$work/a_rs.txt" 2> /dev/null
 
-# 9. Compare.
+# 9. The menu runtime: tools/compare/runtime_script.txt drives pages, the focus, keys, the pad, the event thread (waits, nested loops,
+#    watchers) and the context's natives on synthetic.mproject, as the retail game and as Prologue: what the runtime logged, what
+#    the handlers the script defined did, the pages, the focus and a digest of every widget after each command.
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_runtime.cpp" -o "$work/probe_runtime" "${libs[@]}" -lm
+export GT4_RT_LAYOUT="$here/synthetic.mproject" GT4_RT_SCRIPT="$here/runtime_script.txt"
+"$work/probe_runtime" > "$work/r_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example runtime_dump 2> /dev/null)
+"$root/target/release/examples/runtime_dump" > "$work/r_rs.txt" 2> /dev/null
+
+# 10. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -138,6 +149,14 @@ if cmp -s "$work/a_cpp.txt" "$work/a_rs.txt"; then
 else
     echo "actors:   DIFFERENT. First lines that differ:"
     diff "$work/a_cpp.txt" "$work/a_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
+    status=1
+fi
+lines=$(wc -l < "$work/r_cpp.txt")
+if cmp -s "$work/r_cpp.txt" "$work/r_rs.txt"; then
+    echo "runtime:  identical: $lines lines (pages, focus, keys, the pad, the event thread, watchers, the context's natives)"
+else
+    echo "runtime:  DIFFERENT. First lines that differ:"
+    diff "$work/r_cpp.txt" "$work/r_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
     status=1
 fi
 exit $status

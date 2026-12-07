@@ -1857,20 +1857,24 @@ impl Vm {
             t.frames.push(fr);
             return Ok(true);
         }
+        // (The task stays the current one while what the native chained is called: that call may wait.)
         let outer = self.current.replace(t.ctl.clone());
-        let r = heap.call(self, args).and_then(|v| deref(self, v));
-        self.current = outer;
-        t.result = r?;
-        if t.has_chained() {
-            let mut v = t.result.clone();
-            let fr = self.push_chained(t, &mut v)?;
+        let r = (|| -> R<bool> {
+            let v = heap.call(self, args).and_then(|v| deref(self, v))?;
             t.result = v;
-            if let Some(fr) = fr {
-                t.frames.push(fr);
-                return Ok(true);
+            if t.has_chained() {
+                let mut v = t.result.clone();
+                let fr = self.push_chained(t, &mut v)?;
+                t.result = v;
+                if let Some(fr) = fr {
+                    t.frames.push(fr);
+                    return Ok(true);
+                }
             }
-        }
-        Ok(false)
+            Ok(false)
+        })();
+        self.current = outer;
+        r
     }
 
     /// Calls a function as a task: runs it until it ends or waits. Never fails: a script error leaves the task Failed.
