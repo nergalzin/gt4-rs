@@ -30,8 +30,8 @@ Next: the game's own classes the scripts call (`MManager`, widgets, lists, focus
 `src/gt4r/menu/runtime.cpp`, `widgets.cpp` and `widget_classes.cpp` (about 4,300 lines). The check: the page sequence under
 simulated keys equals the C++'s, and the four scripts that still stop run to their end.
 
-Also wanted before going further: a comparison with the C++ original (the same scripts run on both, the final values
-compared), to close the one fidelity point not yet proven.
+Done: the comparison with the C++ original (`tools/compare/compare.sh`): all 615 scripts leave identical state on both
+interpreters, and the same four stop. It covers only what the top levels run; see [SCRIPTS.md](SCRIPTS.md).
 
 ## 3. Menu layouts
 

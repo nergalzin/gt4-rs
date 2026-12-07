@@ -19,7 +19,14 @@ ownership redesigned for Rust ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 - The boot project builds the course list; `akasaka` comes out with length 5116.7 and `has_reverse` 1.
 
-Not checked: that the *same four* stop in the C++ original. Its own test only runs version 5 scripts.
+Compared with the C++ original (`tools/compare/compare.sh`, see [DEVELOPING.md](DEVELOPING.md)): for all 615 scripts the
+two interpreters agree on the status, the number of instructions run (356,708 in total), the stand-in uses (2,650), the
+error messages of the four that stop, and the whole state left behind (every module, class, member and object). The same
+four stop, for the same reasons.
+
+What this does not cover: only the top level of each script runs, so code that only functions reach (for example a test
+of a float, which no top level makes) is not compared. A deliberate bug in the integer `+` shows up in 8 scripts; one in
+the truth of a float shows up in none. The unit tests in `tests/vm.rs` are what cover such paths.
 
 ## Values
 

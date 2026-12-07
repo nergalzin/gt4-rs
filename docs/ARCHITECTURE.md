@@ -27,7 +27,7 @@ Everything below `vm.rs` is a pure function of bytes: no globals, no I/O except 
 
 | File | Origin |
 |---|---|
-| `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs` | Written here from the documented formats, checked on a real disc |
+| `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs`, `tools/compare/probe.cpp` | Written here from the documented formats, checked on a real disc |
 | `float_text.rs`, `layout.rs`, `vm.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
 
 ## Design decisions

@@ -76,6 +76,9 @@ On a Spec II 1.10 image the disc tests check 26,891 files (16,558 packed), a pro
 615 scripts with 605,394 instructions and 6,471 functions (all read), 77 layouts, and that 611 of the 615 scripts run
 their top level.
 
+`tools/compare/compare.sh` runs the same scripts on GT4 Revisited's C++ interpreter and on this one and compares what
+they leave behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 agree.
+
 ## Documentation
 
 | File | What it is |
@@ -84,7 +87,7 @@ their top level.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The layers, the modules, and why the code is shaped as it is |
 | [docs/SCRIPTS.md](docs/SCRIPTS.md) | The script interpreter: values, operators, tasks that wait, stand-ins, API |
 | [docs/ADC.md](docs/ADC.md) | The compiled script format (`.adc`), versions 5 and 7 |
-| [docs/DEVELOPING.md](docs/DEVELOPING.md) | Checks to run, how to translate a file, which sources may not be read |
+| [docs/DEVELOPING.md](docs/DEVELOPING.md) | Checks to run, comparing with the C++ original, how to translate a file, which sources may not be read |
 | [NOTICE.md](NOTICE.md) | Which files are translations of GT4 Revisited / GT3 Revisited |
 
 ## Installing, updating, removing
