@@ -201,7 +201,7 @@ impl RuntimeHooks for Hooks {
     fn context(&self) -> Value {
         Value::string("the context")
     }
-    fn class_member(&self, w: &Rc<LiveWidget>, name: &str) -> Option<Rc<dyn Reference>> {
+    fn special_member(&self, w: &Rc<LiveWidget>, name: &str) -> Option<Rc<dyn Reference>> {
         (name == "classTrick" && w.is("Button")).then(|| gt4rs::vm::Variable::new(Value::Int(99)) as Rc<dyn Reference>)
     }
 }

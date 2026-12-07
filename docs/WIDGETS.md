@@ -52,7 +52,7 @@ by-name access and stand-ins, a copy, `setColor`, and the runtime's hooks.
 
 ## The classes' own behaviour (`src/classes.rs`)
 
-Translated from the first part of GT4 Revisited's `menu/widget_classes.cpp` (about 1,350 of its 2,216 lines). What a class asks of the
+Translated from the first part of GT4 Revisited's `menu/widget_classes.cpp` (about 1,350 of its 2,216 lines); the members are the second part, below. What a class asks of the
 runtime (a sound, calling a script function now or queued, the focus, whether a key is held) is `RuntimeHooks` too.
 
 | Part | Where |
@@ -67,9 +67,27 @@ runtime (a sound, calling a script function now or queued, the focus, whether a 
 | Progress bar: the shown value following the real one, the picture's right edge (`texcoord`) | `step_progress_face` |
 | The focus search: what can take the focus, the candidates with their navigate regions and clips, the first focus | `collect_focusable`, `focus_candidates`, `first_focus`, `condition_holds` |
 
-Not translated yet from that file: the table of members the classes register (`widget_class_member`, about 860 lines: what a script
-reaches as `select_box.index`, `list.setItemCount()` and the like), the car model and picture sizes (`car_model_of`, `picture_size`: they
-need the 3D side and the images), and the logger, model and camera faces' steps (`RuntimeHooks::step_face`).
+### The members (`src/members.rs`)
+
+`widget_class_member`, the table of the members a script reaches on a widget by its class (about 860 lines of the original; `select_box.index`,
+`list.setItemCount()`, `page.setFocus()`, `input.putString()`): the page, select box, option menu, slider and scale bars, list box, scroll
+window and box, text, tool tip and input faces, the picture edges (`texcoord_*`), the colour chip, the model, movie, slide show, flash and
+graph faces, and the boxes' `adjustSize` and automatic rows and columns. The widget calls it after its own members and before its layout
+properties, as the original does.
+
+What needs the parts that are not written is asked of the runtime (`RuntimeHooks`), and a runtime that has none answers nothing, so the
+member is the plain one or a stand-in:
+
+| Hook | For |
+|---|---|
+| `special_member` | the photo mode's widgets, the camera face (`device`, `processor`), a car face's `car_data`, `car_garage`, `car_code` (with the model placed), `car_model`, `loadModelMotion`, `loadModelOptionMotion` |
+| `picture_size` | `adjustSize` of a picture face and of a box of them (needs pictures: step 4) |
+| `text_measure` | `getTextSize` (needs fonts: step 4; without it, the original's guess of 8 x 16 a character) |
+| `translate` | a text face's `value` from its `key` (needs the project's texts) |
+| `open_pages`, `load_extra_pack`, `attribute_of` | `isClosed`, `setExtraGpbName`, a colour object's `r g b a` |
+
+Not translated from that file: `car_model_of` and `picture_size`'s own body (the 3D side and the pictures), and the logger, model and
+camera faces' steps.
 
 ### Checked
 
@@ -92,6 +110,19 @@ need the 3D side and the images), and the logger, model and camera faces' steps 
   program's own printf and is not the same: it writes 0.0 for 0). The comparison found this, with the fade writing 0.3 where the
   original wrote 0.300000012.
 
-**Not reached by that comparison:** the list box (no layout on the disc has one; scripts make them) and so `lb_*`, `list_key_after` and the
-scroll box's arrows for a list; a slider's `index = n` from a script; `scroll_into_view`'s clamp at the bottom of a long content. These have
-only the hand-derived tests of `tests/classes.rs`.
+- Members against the C++ port (`probe_members.cpp` / `examples/member_dump.rs`, the names in `member_names.txt`): every name the original's
+  function mentions, on every widget of the four projects and of a made page (`synthetic.mproject`: select boxes with rows, a scroll
+  box and window, a list box, an option menu, a slider, input faces with multi-byte text, the faces); each is read, written twice, or
+  called with eight sets of arguments (numbers, a widget, the script's own comparisons, long text, a list of flags, pairs); after each
+  the digest of the widget and its parts, and after each page that of the whole page: identical for 204,350 lines, 120 members.
+  A change in each of 30 places of `members.rs` shows (a step's sign, a sort's order, where an insert goes, a letter's bytes, a row's
+  rounding, ...).
+- Numbers written into layout properties: `%.9g` and `%g` as the C library writes them (`float_text::c_g`; `print_double` is the
+  program's own printf and is not the same: it writes 0.0 for 0). The comparison found this, with the fade writing 0.3 where the
+  original wrote 0.300000012.
+
+**Not reached by the comparisons:** the list box's key and its `lb_*` over rows with widgets (no layout on the disc has a list box; the made
+page has one without rows from a template), a slider's `index = n` and `range = [a, b]` from a script (the probe writes numbers), a colour
+object written to a text face's `color`, `outFocus` when the focus is on a widget that is not the box's row, ties in `sort` (the sort here
+is a merge sort and the original's is `std::stable_sort`: the same for a comparison that is strict, and not proven for one that is not),
+and everything behind the hooks above. These have only the hand-derived tests of `tests/classes.rs` and `tests/members.rs`.

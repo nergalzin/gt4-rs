@@ -14,7 +14,7 @@ data or assets: everything is read at runtime from a disc image you made from yo
 | The PS2's float arithmetic and the game's float printing | A window, drawing, sound, input |
 | A script interpreter: 611 of the 615 scripts run their top level, and the boot project builds the course list | Saves, the PCSX2 texture pack, the Arcade flow |
 | Layout packing: the boxes' rectangles, by the retail rules (as the C++ port) and by Spec II's | Text measuring (14 dialogs wait for it) |
-| Live widgets: a page's widgets as scripts read and change them, tree and all; the select boxes, the focus search, the option menu, bars and list box | The rest of the widget classes, actors, the menu runtime |
+| Live widgets: a page's widgets as scripts read and change them, tree and all; the widget classes (select boxes, option menu, bars, list box, scrolling, faces) and every member a script reaches on them | Actors, the menu runtime, the game's own objects |
 
 The plan, step by step, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -70,7 +70,7 @@ interpreter's API.
 ## Tests
 
 ```bash
-cargo test --release                                   # no disc needed (57 tests)
+cargo test --release                                   # no disc needed (64 tests)
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # also the tests that read a Spec II 1.10 image
 ```
 
@@ -80,7 +80,7 @@ their top level.
 
 `tools/compare/compare.sh` runs the same work on GT4 Revisited's C++ code and on this crate and compares what they leave
 behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 scripts agree, and so do the
-rectangles of 3,855 packed widgets and 448,308 lines of what scripts can read and do to their widgets, 605 lines of select boxes and focus search, and 4,968 steps of keys and frames on the classes.
+rectangles of 3,855 packed widgets and 448,308 lines of what scripts can read and do to their widgets, 605 lines of select boxes and focus search, 5,112 steps of keys and frames on the classes, and 204,350 lines of the members a script reaches on them.
 
 ## Documentation
 

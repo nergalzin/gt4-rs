@@ -4,6 +4,7 @@
 #   - the rectangle of every widget after packing each page of four projects (retail rules);
 #   - the live widgets of those pages: every attribute a script can read, after building, packing, resizing, copying, appending
 #     and renaming;
+#   - every member the classes register, called on every widget of those pages (what it answers and the state after);
 #   - the select boxes' layout, the focus search (candidates, first focus) and the visible conditions on those pages.
 #
 #   tools/compare/compare.sh <disc.iso> <GT4-revisited folder, already built with cmake/ninja in build/>
@@ -61,7 +62,16 @@ export GT4_SYNTHETIC="$here/synthetic.mproject"
 (cd "$root" && cargo build --release --example key_dump 2> /dev/null)
 "$root/target/release/examples/key_dump" "$iso" > "$work/k_rs.txt" 2> /dev/null
 
-# 7. Compare.
+# 7. Members: every name the classes register, called on every widget of those pages and on the made page: what each answers (read,
+#    write, call with five sets of arguments) and a digest of the widget and the page after it.
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_members.cpp" -o "$work/probe_members" "${libs[@]}" -lm
+export GT4_NAMES="$here/member_names.txt"
+"$work/probe_members" "$iso" > "$work/m_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example member_dump 2> /dev/null)
+"$root/target/release/examples/member_dump" "$iso" > "$work/m_rs.txt" 2> /dev/null
+
+# 8. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -102,6 +112,14 @@ if cmp -s "$work/k_cpp.txt" "$work/k_rs.txt"; then
 else
     echo "keys:     DIFFERENT. First steps that differ:"
     diff "$work/k_cpp.txt" "$work/k_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
+    status=1
+fi
+lines=$(wc -l < "$work/m_cpp.txt")
+if cmp -s "$work/m_cpp.txt" "$work/m_rs.txt"; then
+    echo "members:  identical: $lines lines (every member of every class, what it answers and the state after it)"
+else
+    echo "members:  DIFFERENT. First lines that differ:"
+    diff "$work/m_cpp.txt" "$work/m_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
     status=1
 fi
 exit $status

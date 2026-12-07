@@ -45,11 +45,11 @@ fn option_list(menu: &LiveWidget) -> Option<W> {
     menu.child("popup")?.child("vbox")
 }
 
-fn option_items(menu: &LiveWidget) -> Vec<W> {
+pub(crate) fn option_items(menu: &LiveWidget) -> Vec<W> {
     option_list(menu).map(|l| rows_of(&l)).unwrap_or_default()
 }
 
-fn popup_open(w: &LiveWidget) -> bool {
+pub(crate) fn popup_open(w: &LiveWidget) -> bool {
     w.num("is_popuped") != 0.0
 }
 
@@ -85,7 +85,7 @@ fn option_sensitive(menu: &LiveWidget, from: i32, forward: bool) -> i32 {
 }
 
 /// The index kept in the counter's range (0x57CD48): 0 with no rows, else 0..count - 1.
-fn option_clamp(menu: &LiveWidget, index: i32) -> i32 {
+pub(crate) fn option_clamp(menu: &LiveWidget, index: i32) -> i32 {
     let n = option_items(menu).len() as i32;
     if n <= 0 { 0 } else { index.clamp(0, n - 1) }
 }
@@ -299,7 +299,7 @@ fn atoi(s: &str) -> i32 {
 }
 
 /// The defaults and the layout's properties, once.
-fn bar_init(w: &LiveWidget) {
+pub(crate) fn bar_init(w: &LiveWidget) {
     if w.num("bar_ready") != 0.0 {
         return;
     }
@@ -362,7 +362,7 @@ fn bar_popup_mode(w: &LiveWidget) -> bool {
 }
 
 /// SliderBar: move the counter by d (0x57CF10): wrap with `repeat`, else clamp. True when it changed.
-fn slider_move(w: &LiveWidget, d: i32) -> bool {
+pub(crate) fn slider_move(w: &LiveWidget, d: i32) -> bool {
     let (lo, hi, before) = (w.num("min") as i32, w.num("max") as i32, w.num("index") as i32);
     if hi < lo {
         return false;
@@ -583,11 +583,11 @@ fn lb_vertical(w: &LiveWidget) -> bool {
     w.num("direction") != 0.0
 }
 
-fn list_count(w: &LiveWidget) -> i32 {
+pub(crate) fn list_count(w: &LiveWidget) -> i32 {
     w.list.borrow().items.len() as i32
 }
 
-fn list_focus_index(w: &LiveWidget) -> i32 {
+pub(crate) fn list_focus_index(w: &LiveWidget) -> i32 {
     if w.has("focus_index") { w.num("focus_index") as i32 } else { -1 }
 }
 
@@ -646,7 +646,7 @@ fn lb_target(w: &LiveWidget) -> f32 {
 
 /// The focus set (0x2B3AF8): the old row loses its active flag, the index is kept in the rows, the new row is active with
 /// `focus_active`.
-fn lb_set_focus(w: &LiveWidget, mut i: i32) {
+pub(crate) fn lb_set_focus(w: &LiveWidget, mut i: i32) {
     let (n, before) = (list_count(w), list_focus_index(w));
     let active = w.num_or("focus_active", 1.0) != 0.0;
     if before >= 0 && before < n {
@@ -982,7 +982,7 @@ pub fn option_point(rt: &dyn RuntimeHooks, menu: &W, i: i32) -> bool {
 // ---- the scroll window: its content moved so the focused widget shows
 
 /// The widget whose children scroll: clip::space in the layouts, else none.
-fn scroll_content(window: &LiveWidget) -> Option<W> {
+pub(crate) fn scroll_content(window: &LiveWidget) -> Option<W> {
     window.child("clip")?.child("space")
 }
 
@@ -1656,11 +1656,11 @@ fn place_scroll_box_pinch(boxed: &LiveWidget, list: &LiveWidget) {
 
 // A scroll window's bars, `hbar` and `vbar`: their `base`, `pinch` and arrows `dec` / `inc`.
 
-fn own_rect(w: &LiveWidget) -> Rect {
+pub(crate) fn own_rect(w: &LiveWidget) -> Rect {
     w.rect().unwrap_or(Rect { x: 0.0, y: 0.0, w: 128.0, h: 128.0 })
 }
 
-fn put_rect(w: &LiveWidget, r: Rect) {
+pub(crate) fn put_rect(w: &LiveWidget, r: Rect) {
     w.set_num("x", r.x);
     w.set_num("y", r.y);
     w.set_num("w", r.w);
@@ -1733,10 +1733,11 @@ fn place_scroll_bar_pinch(window: &LiveWidget, space: &LiveWidget, bar: &LiveWid
     );
 }
 
+pub(crate) const TEXCOORD_CORNERS: [[usize; 2]; 4] = [[0, 1], [3, 2], [0, 3], [1, 2]];
+
 /// A face's picture edge (`texcoord`'s corners, clockwise from the top left; the whole picture until set) moved to t: 0 the top
 /// corners' v, 1 the bottom ones', 2 the left corners' u, 3 the right ones'.
-fn set_texcoord_edge(w: &LiveWidget, edge: usize, t: f32) {
-    const CORNERS: [[usize; 2]; 4] = [[0, 1], [3, 2], [0, 3], [1, 2]];
+pub(crate) fn set_texcoord_edge(w: &LiveWidget, edge: usize, t: f32) {
     let axis = if edge < 2 { 1 } else { 0 };
     let mut d = w.data.borrow_mut();
     let at = match d.properties.iter().rposition(|q| q.name == "texcoord") {
@@ -1759,7 +1760,7 @@ fn set_texcoord_edge(w: &LiveWidget, edge: usize, t: f32) {
             .collect();
     }
     let text = crate::float_text::c_g(t as f64, 6);
-    for c in CORNERS[edge] {
+    for c in TEXCOORD_CORNERS[edge] {
         p.items[c].values.resize(2, "0".into());
         p.items[c].values[axis] = text.clone();
     }
@@ -1827,17 +1828,13 @@ pub fn step_widgets(rt: &dyn RuntimeHooks, w: &W) {
         // inc_arrow, dec_arrow, and the scrollable one).
         let kids: Vec<W> = w.children.borrow().clone();
         for c in &kids {
-            
             let more = if is_select_box(c) {
                 [select_box_more(c, true), select_box_more(c, false)]
             } else if c.is("ListBox") {
                 let (count, focus) = (list_count(c), list_focus_index(c));
                 // (mListBox's slots 106 and 107, 0x2B46B0, 0x2B4728: a row further on and the rows past the box's end; a row before
                 // and the rows moved.)
-                [
-                    focus + 1 < count && c.scroll.get() + lb_total(c) > lb_extent(c),
-                    focus != 0 && c.scroll.get() < 0.0,
-                ]
+                [focus + 1 < count && c.scroll.get() + lb_total(c) > lb_extent(c), focus != 0 && c.scroll.get() < 0.0]
             } else {
                 continue;
             };
@@ -1860,14 +1857,15 @@ pub fn step_widgets(rt: &dyn RuntimeHooks, w: &W) {
         // (ours: held by a drag, pointer.cpp)
         if let (Some(focus), Some(content)) = (&focus, &content)
             && w.num("pointer_pan") == 0.0
-                && let Some((tx, ty)) = scroll_window_target(w, focus) {
-                    let ratio = w.num_or("interpolate_ratio", 0.3);
-                    let (x, y) = (content.get("x").as_float(), content.get("y").as_float());
-                    if x != tx || y != ty {
-                        content.set_num("x", if (tx - x).abs() < 0.01 { tx } else { x + (tx - x) * ratio });
-                        content.set_num("y", if (ty - y).abs() < 0.01 { ty } else { y + (ty - y) * ratio });
-                    }
-                }
+            && let Some((tx, ty)) = scroll_window_target(w, focus)
+        {
+            let ratio = w.num_or("interpolate_ratio", 0.3);
+            let (x, y) = (content.get("x").as_float(), content.get("y").as_float());
+            if x != tx || y != ty {
+                content.set_num("x", if (tx - x).abs() < 0.01 { tx } else { x + (tx - x) * ratio });
+                content.set_num("y", if (ty - y).abs() < 0.01 { ty } else { y + (ty - y) * ratio });
+            }
+        }
         if let Some(content) = &content {
             if let Some(bar) = w.child("hbar") {
                 place_scroll_bar_pinch(w, content, &bar, true);

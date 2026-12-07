@@ -1,6 +1,6 @@
 Project {
   name string {"Synthetic"}
-  children [1] {
+  children [2] {
     RootWindow { name string {"Syn"} has_script digit {1} geometry rectangle {0 0 640 480} children [4] {
       SelectBox { name string {"Wide"} geometry rectangle {0 0 300 40} direction digit {0} spacing digit {6} magnify_ratio digit {1.25} has_script digit {1} children [5] {
         Button { name string {"r0"} geometry rectangle {0 0 60 40} }
@@ -44,4 +44,37 @@ Project {
           Composite { name string {"dec"} geometry rectangle {0 0 10 10} }
           Composite { name string {"inc"} geometry rectangle {0 80 10 10} }
           Composite { name string {"base"} geometry rectangle {0 10 10 70} }
-          Composite { name string {"pinch"} geometry rectangle {0 10 10 20} } } } } } } } } }
+          Composite { name string {"pinch"} geometry rectangle {0 10 10 20} } } } } } } } 
+    RootWindow { name string {"Syn2"} has_script digit {1} geometry rectangle {0 0 640 480} children [21] {
+      ListBox { name string {"List"} geometry rectangle {0 0 100 60} direction digit {1} spacing digit {2} focus_index digit {1} }
+      TextFace { name string {"Text"} geometry rectangle {0 0 100 20} text string {"hello"} scale_x digit {2} }
+      TextFace { name string {"Keyed"} geometry rectangle {0 20 100 20} key string {"some_key"} }
+      InputTextFace { name string {"Input"} geometry rectangle {0 40 100 20} value string {"héllo"} max_input_length digit {8} input_after digit {1} }
+      InputTextFace { name string {"Input2"} geometry rectangle {0 40 100 20} value string {"éé"} input_after digit {1} }
+      InputTextFace { name string {"Input3"} geometry rectangle {0 40 100 20} value string {"éé"} input_after digit {2} }
+      OptionMenu { name string {"Menu"} geometry rectangle {0 0 100 20} index digit {0} has_script digit {1} children [1] {
+        Composite { name string {"popup"} geometry rectangle {0 0 100 100} children [1] {
+          VBox { name string {"vbox"} geometry rectangle {0 0 100 100} children [3] {
+            Composite { name string {"a"} geometry rectangle {0 0 100 20} }
+            Composite { name string {"b"} geometry rectangle {0 0 100 20} insensitive digit {1} }
+            Composite { name string {"c"} geometry rectangle {0 0 100 20} } } } } } } }
+      SliderBar { name string {"Slide"} geometry rectangle {0 0 100 10} range [2] { digit {1} digit {5} } index digit {3} }
+      ImageFace { name string {"Pic"} geometry rectangle {0 60 30 30} image_path string {"image/none.png"} texcoord [4] { vector {0 0} vector {1 0} vector {1 1} vector {0 1} } }
+      ColorChipFace { name string {"Chip"} geometry rectangle {0 90 10 10} }
+      ProgressFace { name string {"Bar"} geometry rectangle {0 100 80 10} }
+      GraphFace { name string {"Graph"} geometry rectangle {0 110 60 40} points vector {0 0 1 1 2 2 3 3 4 4} }
+      FlashFace { name string {"Flash"} geometry rectangle {0 150 60 40} flash_restarts digit {2} }
+      MovieFace { name string {"Movie"} geometry rectangle {0 190 60 40} }
+      ModelFace { name string {"Model"} geometry rectangle {0 230 60 40} }
+      SlideShowFace { name string {"Slides"} geometry rectangle {0 270 60 40} }
+      ToolTipFace { name string {"Tip"} geometry rectangle {0 310 60 20} }
+      ColorFace { name string {"Color"} geometry rectangle {0 330 60 20} color [1] { RGBA {10 20 30 128} } }
+      CarFace { name string {"Car"} geometry rectangle {0 350 60 40} car_code string {"x"} }
+      TextBoxFace { name string {"Box"} geometry rectangle {0 390 60 20} }
+      Composite { name string {"Pack"} geometry rectangle {0 410 200 60} children [5] {
+        ImageFace { name string {"a"} geometry rectangle {5 5 30 20} }
+        TextFace { name string {"b"} geometry rectangle {7 9 50 10} }
+        Composite { name string {"c"} geometry rectangle {0 0 20 20} }
+        Composite { name string {"d"} geometry rectangle {0 0 30 10} }
+        Composite { name string {"e"} geometry rectangle {0 0 25 15} visible digit {0} } } } } }
+  } }

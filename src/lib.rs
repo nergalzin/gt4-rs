@@ -11,6 +11,7 @@ pub mod elf;
 pub mod float_text;
 pub mod iso;
 pub mod layout;
+pub mod members;
 pub mod native;
 pub mod packing;
 pub mod vm;

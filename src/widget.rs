@@ -54,10 +54,33 @@ pub trait RuntimeHooks {
     fn context(&self) -> Value {
         Value::Nil
     }
-    /// A member of the widget's own class (MRootWindow, MSelectBox, MOptionMenu, ...); none when the class has none of that
-    /// name.
-    fn class_member(&self, _w: &Rc<LiveWidget>, _name: &str) -> Option<Rc<dyn Reference>> {
+    /// A member that needs what the runtime has and the classes do not: the photo mode's widgets, the camera face (`device`,
+    /// `processor`), a car face's car and model (`car_data`, `car_garage`, `car_code`, `car_model`, `loadModelMotion`,
+    /// `loadModelOptionMotion`). None: the plain member (or a stand-in) stands.
+    fn special_member(&self, _w: &Rc<LiveWidget>, _name: &str) -> Option<Rc<dyn Reference>> {
         None
+    }
+    /// The pages open now, bottom first.
+    fn open_pages(&self) -> Vec<Rc<LiveWidget>> {
+        Vec::new()
+    }
+    /// `setExtraGpbName(name)`: the pictures of `<project>/<LANG>/<name>.gpb` beside the page's own.
+    fn load_extra_pack(&self, _name: &str) {}
+    /// The text of `key` in `place` (a page's name) as the project's texts give it; the key itself when there is none.
+    fn translate(&self, _page: &Rc<LiveWidget>, _place: &str, key: &str) -> String {
+        key.to_string()
+    }
+    /// A picture face's picture size as drawn (none without a picture).
+    fn picture_size(&self, _w: &Rc<LiveWidget>) -> Option<(f32, f32)> {
+        None
+    }
+    /// A text face's text measured as the page's font draws it (none without fonts).
+    fn text_measure(&self, _w: &Rc<LiveWidget>) -> Option<(f32, f32)> {
+        None
+    }
+    /// An attribute of a script's object (a color object's `r`), as the interpreter reads it.
+    fn attribute_of(&self, _of: &Value, _name: &str) -> Value {
+        Value::Nil
     }
     /// `widget.index = i`; `notify`: the script's onValueChanged is called.
     fn set_index(&self, _w: &Rc<LiveWidget>, _index: i32, _notify: bool) {}
@@ -434,6 +457,8 @@ pub struct LiveWidget {
     pub scroll_target: Cell<f32>,
     /// A page's focus.
     pub focus: RefCell<FocusState>,
+    /// A model face's spin stops when it next comes round to the home rotation (stopRotate).
+    pub stop_rotate: Cell<bool>,
 }
 
 /// The widget a value is, if it is one.
@@ -475,6 +500,7 @@ impl LiveWidget {
             scroll: Cell::new(0.0),
             scroll_target: Cell::new(0.0),
             focus: RefCell::new(FocusState::default()),
+            stop_rotate: Cell::new(false),
         })
     }
 
@@ -1134,7 +1160,7 @@ impl Reference for PropertyRef {
     }
 }
 
-fn constant(v: Value) -> Rc<dyn Reference> {
+pub(crate) fn constant(v: Value) -> Rc<dyn Reference> {
     Variable::new(v)
 }
 
@@ -1403,8 +1429,8 @@ impl Heap for LiveWidget {
         if let Some(r) = common_member(&me, n) {
             return Ok(Some(r));
         }
-        if let Some(h) = self.hooks()
-            && let Some(r) = h.class_member(&me, n)
+        if self.hooks().is_some()
+            && let Some(r) = crate::members::widget_class_member(&me, n)
         {
             return Ok(Some(r));
         }
@@ -1440,10 +1466,10 @@ impl Heap for LiveWidget {
 
     fn dotted(&self, vm: &mut Vm, this: &Value, n: &str) -> R<Option<Rc<dyn Reference>>> {
         let me = self.rc();
-        if let Some(h) = self.hooks() {
+        if self.hooks().is_some() {
             if n == "popup"
                 && self.is("ScaleBar")
-                && let Some(r) = h.class_member(&me, n)
+                && let Some(r) = crate::members::widget_class_member(&me, n)
             {
                 return Ok(Some(r));
             }
@@ -1451,7 +1477,7 @@ impl Heap for LiveWidget {
             // `list_box.visible_callback = visible_callback` gives the box the function of the same name.
             if matches!(n, "visible_callback" | "update_callback" | "focus_callback")
                 && self.is("ListBox")
-                && let Some(r) = h.class_member(&me, n)
+                && let Some(r) = crate::members::widget_class_member(&me, n)
             {
                 return Ok(Some(r));
             }
