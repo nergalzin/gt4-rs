@@ -3,15 +3,16 @@
 Gran Turismo 4 and its **Spec II** mod, read from your own disc image and rewritten in Rust. It contains no game code,
 data or assets: everything is read at runtime from a disc image you made from your own copy.
 
-**Status: the first layer.** It opens a Spec II 1.10 image, lists and extracts the game's files, reads the game program
-and every menu script. It does not run the game yet; [docs/ROADMAP.md](docs/ROADMAP.md) lists what comes next.
+**Status: the first layers.** It opens a Spec II 1.10 image, lists and extracts the game's files, reads the game program,
+every menu script and every menu layout, and has the PS2 float model the scripts' arithmetic needs. It does not run the game yet; [docs/ROADMAP.md](docs/ROADMAP.md) lists what comes next.
 
 ## How this relates to GT4 Revisited
 
-This is a separate project, not a fork. It is written from the file formats described in
-[GT4 Revisited](https://github.com/matt-pulsipher/GT4-revisited)'s documentation (`docs/FORMATS.md`, MIT license,
-Copyright (c) 2026 Matthew Pulsipher and the GT4 Revisited contributors) and checked against a real disc; no source code
-of it was translated. Credit for working the formats out belongs to that project.
+This is a separate project, not a fork: a port of [GT4 Revisited](https://github.com/matt-pulsipher/GT4-revisited) (and the
+GT3 Revisited engine under it) to Rust, aimed at the Spec II mod. Where a file is a translation of theirs it says so in its
+first lines, and their MIT copyright notices are kept in [LICENSE](LICENSE) as the license requires; see
+[NOTICE.md](NOTICE.md) for which files are which. The disc layer and the script reader were written from the documented
+formats and checked against a real disc.
 
 ## Building
 

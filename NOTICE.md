@@ -8,6 +8,14 @@ license texts are in [LICENSE](LICENSE), as the license requires.
 - **GT3 Revisited** (its shared engine), Copyright (c) 2026 Matthew Pulsipher and the GT3 Revisited contributors:
   https://github.com/matt-pulsipher/GT3-revisited
 
+## Translated so far
+
+| File here | Translated from |
+|---|---|
+| `src/float_text.rs` | GT4 Revisited `src/gt4r/script/float_text.{h,cpp}` |
+| `src/layout.rs` | GT4 Revisited `src/gt4r/menu/layout.{h,cpp}` (the Spec II / Beta packing names in it are ours) |
+| `src/ee_float.rs` | GT3 Revisited `engine/gt3r/src/base/ee_float.{h,cpp}` |
+
 ## What is a translation
 
 A source file that is one starts with a comment naming the file it was translated from (`// Translated from GT4 Revisited
