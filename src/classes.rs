@@ -16,7 +16,7 @@ use crate::layout::Property;
 use crate::layout::Rect;
 use crate::layout::strtol;
 use crate::native::Object;
-use crate::vm::Value;
+use crate::vm::{Value, Vm};
 use crate::widget::{
     ACTIVE, FOCUS, INSENSITIVE, Key, LiveWidget, PRELIGHT, RuntimeHooks, is_select_box, state_shows, widget_value,
 };
@@ -174,16 +174,16 @@ fn option_place(menu: &LiveWidget, screen_y: f32) {
     }
 }
 
-fn option_script(rt: &dyn RuntimeHooks, menu: &W, name: &str, args: Vec<Value>) {
+fn option_script(rt: &dyn RuntimeHooks, vm: &mut Vm, menu: &W, name: &str, args: Vec<Value>) {
     if menu.num("has_script") != 0.0 {
-        rt.call_now(menu, name, args);
+        rt.call_now(vm, menu, name, args);
     }
 }
 
-pub fn option_open(rt: &dyn RuntimeHooks, menu: &W) {
+pub fn option_open(rt: &dyn RuntimeHooks, vm: &mut Vm, menu: &W) {
     let (popup, list) = (menu.child("popup"), option_list(menu));
     play(rt, "cursor");
-    option_script(rt, menu, "onPopupOpen", vec![rt.context()]);
+    option_script(rt, vm, menu, "onPopupOpen", vec![rt.context()]);
     let (Some(popup), Some(list)) = (popup, list) else { return };
     menu.set_int("is_popuped", 1);
     arrange_option_menu(menu);
@@ -219,7 +219,7 @@ pub fn option_open(rt: &dyn RuntimeHooks, menu: &W) {
     }
 }
 
-pub fn option_close(rt: &dyn RuntimeHooks, menu: &W, cancel: bool) {
+pub fn option_close(rt: &dyn RuntimeHooks, vm: &mut Vm, menu: &W, cancel: bool) {
     play(rt, "cursor");
     if cancel {
         menu.set_int("index", option_clamp(menu, menu.num("om_saved") as i32));
@@ -231,9 +231,9 @@ pub fn option_close(rt: &dyn RuntimeHooks, menu: &W, cancel: bool) {
         rt.set_focus(&page, Some(menu));
     }
     if !cancel {
-        option_script(rt, menu, "onValueChanged", vec![rt.context(), Value::Int(menu.index())]);
+        option_script(rt, vm, menu, "onValueChanged", vec![rt.context(), Value::Int(menu.index())]);
     }
-    option_script(rt, menu, "onPopupClosed", vec![rt.context()]);
+    option_script(rt, vm, menu, "onPopupClosed", vec![rt.context()]);
 }
 
 /// Up or down in the open list (0x2C98F0): the index steps to the next sensitive row that way, stays when there is none; the
@@ -385,12 +385,12 @@ fn cursor_shown(rt: &dyn RuntimeHooks, on: bool) {
 }
 
 /// SliderBar: onValueChanged(context, index) at once, with `has_script` (0x2DF3A0).
-fn slider_notify(rt: &dyn RuntimeHooks, w: &W, sound: bool) {
+fn slider_notify(rt: &dyn RuntimeHooks, vm: &mut Vm, w: &W, sound: bool) {
     if sound {
         play(rt, "param");
     }
     if w.num("has_script") != 0.0 {
-        rt.call_now(w, "onValueChanged", vec![rt.context(), Value::Int(w.index())]);
+        rt.call_now(vm, w, "onValueChanged", vec![rt.context(), Value::Int(w.index())]);
     }
 }
 
@@ -417,12 +417,12 @@ fn bar_open(rt: &dyn RuntimeHooks, w: &W) {
     }
 }
 
-fn bar_close(rt: &dyn RuntimeHooks, w: &W, cancel: bool) {
+fn bar_close(rt: &dyn RuntimeHooks, vm: &mut Vm, w: &W, cancel: bool) {
     play(rt, "cursor");
     if w.is("SliderBar") {
         if cancel {
             w.set_int("index", w.num("bar_saved") as i32);
-            slider_notify(rt, w, false);
+            slider_notify(rt, vm, w, false);
         }
     } else {
         w.set_int("cancel", cancel as i32);
@@ -511,7 +511,7 @@ fn direction(along_x: bool, k: Key) -> i32 {
 }
 
 /// A bar's keys (SliderBar 0x2DF848, ScaleBar 0x238D10): true when the bar dealt with the key.
-pub fn bar_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
+pub fn bar_key(rt: &dyn RuntimeHooks, vm: &mut Vm, w: &W, k: Key) -> bool {
     bar_init(w);
     let (popup, open) = (bar_popup_mode(w), popup_open(w));
     let along_x = if w.is("SliderBar") { w.num("direction") == 0.0 } else { w.num("horizontal") != 0.0 };
@@ -521,12 +521,12 @@ pub fn bar_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
             if !open {
                 bar_open(rt, w);
             } else {
-                bar_close(rt, w, false);
+                bar_close(rt, vm, w, false);
             }
             return true;
         }
         if k == Key::Cancel && open {
-            bar_close(rt, w, true);
+            bar_close(rt, vm, w, true);
             return true;
         }
     }
@@ -535,7 +535,7 @@ pub fn bar_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
             return false; // the value does not change; the key goes on
         }
         if dir != 0 && slider_move(w, dir * (w.num("step") as i32).max(1)) {
-            slider_notify(rt, w, true);
+            slider_notify(rt, vm, w, true);
             return true;
         }
         return popup && open;
@@ -1440,7 +1440,8 @@ pub fn widget_children_changed(rt: &dyn RuntimeHooks, w: &LiveWidget) {
 // ---- setting an index, and the keys
 
 /// `widget.index = i`; `notify`: the script's onValueChanged is called.
-pub fn widget_set_index(rt: &dyn RuntimeHooks, w: &W, mut index: i32, notify: bool) {
+/// `vm`: the interpreter the script's onValueChanged is called in when `notify` (none: the script is not told).
+pub fn widget_set_index(rt: &dyn RuntimeHooks, vm: Option<&mut Vm>, w: &W, mut index: i32, notify: bool) {
     if is_select_box(w) {
         let rows = rows_of(w);
         let n = rows.len() as i32;
@@ -1471,7 +1472,9 @@ pub fn widget_set_index(rt: &dyn RuntimeHooks, w: &W, mut index: i32, notify: bo
             if let Some(page) = w.page() {
                 rt.navigate_sound(&page);
             }
-            rt.call_now(w, "onValueChanged", vec![rt.context(), Value::Int(index)]);
+            if let Some(vm) = vm {
+                rt.call_now(vm, w, "onValueChanged", vec![rt.context(), Value::Int(index)]);
+            }
         }
         return;
     }
@@ -1533,7 +1536,7 @@ pub fn class_key_after(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
 }
 
 /// A key the focused widget's class deals with itself (a select box's index, an option menu's list, a slider). True when it did.
-pub fn widget_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
+pub fn widget_key(rt: &dyn RuntimeHooks, vm: &mut Vm, w: &W, k: Key) -> bool {
     // A select box moves its index with the keys along it (the program's 0x2DAD18): moved, the key is dealt with; at an end the
     // script hears onValueDisabled and the key goes on.
     if is_select_box(w) {
@@ -1543,11 +1546,11 @@ pub fn widget_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
             return false;
         }
         let before = w.index();
-        widget_set_index(rt, w, before + step, true);
+        widget_set_index(rt, Some(&mut *vm), w, before + step, true);
         if w.index() != before {
             return true;
         }
-        rt.call_now(w, "onValueDisabled", vec![rt.context(), Value::Int(before)]);
+        rt.call_now(vm, w, "onValueDisabled", vec![rt.context(), Value::Int(before)]);
         return false;
     }
     if w.is("OptionMenu") {
@@ -1557,7 +1560,7 @@ pub fn widget_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
             if k != Key::Accept || w.insensitive() || option_list(w).is_none() {
                 return false;
             }
-            option_open(rt, w);
+            option_open(rt, vm, w);
             return true;
         }
         if k == Key::Up || k == Key::Down {
@@ -1571,12 +1574,12 @@ pub fn widget_key(rt: &dyn RuntimeHooks, w: &W, k: Key) -> bool {
             return true;
         }
         if k == Key::Accept || k == Key::Cancel {
-            option_close(rt, w, k == Key::Cancel);
+            option_close(rt, vm, w, k == Key::Cancel);
         }
         return true;
     }
     if w.is("SliderBar") || w.is("ScaleBar") {
-        return bar_key(rt, w, k);
+        return bar_key(rt, vm, w, k);
     }
     if w.is("LoggerFace") {
         return rt.logger_face_key(w, k);

@@ -56,7 +56,7 @@ impl RuntimeHooks for Stand {
         }
     }
     fn set_index(&self, w: &W, index: i32, notify: bool) {
-        widget_set_index(self, w, index, notify);
+        widget_set_index(self, None, w, index, notify);
     }
     fn navigate_sound(&self, page: &W) {
         let name =
@@ -280,7 +280,7 @@ fn main() {
                     for _ in 0..t[1].parse::<i32>().unwrap() {
                         for a in &attached {
                             if let Some(h) = a.heap() {
-                                step_actor(&*h);
+                                step_actor(&mut vm, &*h);
                             }
                         }
                         frame += 1;

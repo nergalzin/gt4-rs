@@ -19,7 +19,7 @@ impl RuntimeHooks for Mock {
         self.focus.borrow_mut().push(w.map_or("none".into(), |w| w.name()));
     }
     fn set_index(&self, w: &Rc<LiveWidget>, index: i32, notify: bool) {
-        gt4rs::classes::widget_set_index(self, w, index, notify);
+        gt4rs::classes::widget_set_index(self, None, w, index, notify);
     }
 }
 

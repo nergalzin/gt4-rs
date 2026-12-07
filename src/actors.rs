@@ -35,7 +35,7 @@ fn max2(a: f32, b: f32) -> f32 {
 
 /// What an actor does each picture; `w` is its widget while that is alive.
 trait ActorKind: Any {
-    fn step(&mut self, w: &Option<W>);
+    fn step(&mut self, vm: &mut Vm, w: &Option<W>);
     fn rewind(&mut self, _w: &Option<W>) {}
     fn attached(&mut self, _w: &W) {}
     fn as_any_mut(&mut self) -> &mut dyn Any;
@@ -126,7 +126,7 @@ fn number_field<T: 'static, N: Num>(act: &Rc<Actor>, name: &str, field: fn(&mut 
     act.base.property(
         name,
         move || Value::Float(with::<T, _>(&r, |k, _| field(k).to_f32()).unwrap_or(0.0)),
-        Some(Box::new(move |v| {
+        Some(Box::new(move |_, v| {
             if v.is_number() {
                 with::<T, _>(&w, |k, _| *field(k) = N::from_f32(v.as_float()));
             }
@@ -140,7 +140,7 @@ fn flag_field<T: 'static>(act: &Rc<Actor>, name: &str, field: fn(&mut T) -> &mut
     act.base.property(
         name,
         move || Value::Int(with::<T, _>(&r, |k, _| *field(k) as i32).unwrap_or(0)),
-        Some(Box::new(move |v| {
+        Some(Box::new(move |_, v| {
             with::<T, _>(&w, |k, _| *field(k) = v.truthy());
         })),
     );
@@ -157,7 +157,7 @@ fn custom<T: 'static>(
     act.base.property(
         name,
         move || with::<T, _>(&r, |k, _| read(k)).unwrap_or(Value::Nil),
-        Some(Box::new(move |v| {
+        Some(Box::new(move |_, v| {
             with::<T, _>(&w, |k, wd| write(k, wd, v));
         })),
     );
@@ -261,7 +261,7 @@ impl Fade {
 
 impl ActorKind for Fade {
     kind_any!();
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         if self.done {
             return;
         }
@@ -317,7 +317,7 @@ impl Move {
 
 impl ActorKind for Move {
     kind_any!();
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let to = if self.out { self.destination } else { self.source };
         let mut there = true;
         for (i, &goal) in to.iter().enumerate() {
@@ -394,7 +394,7 @@ impl ActorKind for Blink {
         self.phase = self.source;
         self.set_face_alpha(self.shown_before, w);
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         self.phase += self.stride;
         if if self.stride > 0.0 { self.destination <= self.phase } else { self.phase <= self.destination } {
             if self.repeat {
@@ -458,7 +458,7 @@ impl ActorKind for Rotate {
     fn rewind(&mut self, w: &Option<W>) {
         self.warp(w);
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let to = self.target();
         if self.by_velocity {
             let stride = self.velocity / 60.0;
@@ -513,7 +513,7 @@ struct Chase {
 }
 
 impl Chase {
-    fn chase(&mut self, w: &W) {
+    fn chase(&mut self, vm: &mut Vm, w: &W) {
         let page = w.page();
         let focus = page.as_ref().and_then(|p| p.focus.borrow().focus.upgrade());
         let told = self.told.upgrade();
@@ -526,7 +526,7 @@ impl Chase {
             self.told = focus.as_ref().map(Rc::downgrade).unwrap_or_default();
             self.clock = 0.0;
             if let Some(h) = w.hooks() {
-                let f = h.attribute_of(&widget_value(Some(w)), "onFocusChanged");
+                let f = h.attribute_of(vm, &widget_value(Some(w)), "onFocusChanged");
                 if f.heap().is_some_and(|x| x.callable())
                     && let Some(focus) = &focus
                 {
@@ -579,10 +579,10 @@ impl ActorKind for Chase {
         self.base_x = r.x;
         self.base_y = r.y;
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, vm: &mut Vm, w: &Option<W>) {
         let Some(w) = w else { return };
         if self.follows {
-            return self.chase(w);
+            return self.chase(vm, w);
         }
         let (mut x, mut y) = (self.base_x, self.base_y);
         if !self.stopped {
@@ -608,7 +608,7 @@ struct Anchor {
 
 impl ActorKind for Anchor {
     kind_any!();
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let (Some(w), Some(a)) = (w, self.anchor.upgrade()) else { return };
         let at = rect_of(&a);
         if self.follow_x {
@@ -641,7 +641,7 @@ impl ActorKind for Magnify {
             set_rect(w, self.home);
         }
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let Some(w) = w else { return };
         self.s += if self.reverse_phase { -self.stride } else { self.stride };
         if self.repeat && (self.s <= 0.5 || self.s >= 2.0) {
@@ -672,7 +672,7 @@ impl ActorKind for ButtonPulse {
             self.active_alpha = own_alpha(&a);
         }
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let Some(w) = w else { return };
         let face = w.child("Active");
         if w.state.get() & ACTIVE == 0 {
@@ -712,7 +712,7 @@ impl ActorKind for TextReveal {
         self.whole = w.data.borrow().text("text", "").into_bytes();
         self.length = self.whole.len() as i32;
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let Some(w) = w else { return };
         if self.start_point == -1 && self.end_point == -1 {
             return;
@@ -840,7 +840,7 @@ impl ActorKind for SwitchPush {
     fn attached(&mut self, w: &W) {
         self.home = rect_of(w);
     }
-    fn step(&mut self, w: &Option<W>) {
+    fn step(&mut self, _vm: &mut Vm, w: &Option<W>) {
         let Some(w) = w else { return };
         self.t = clamp(self.t + self.stride, 0.0, 1.0);
         let up = w.parent_widget();
@@ -1263,7 +1263,7 @@ pub fn attach_actor(w: &W, value: &Value) {
 }
 
 /// One frame of an actor, while it is its widget's.
-pub fn step_actor(actor: &dyn Heap) {
+pub fn step_actor(vm: &mut Vm, actor: &dyn Heap) {
     let Some(a) = actor.as_any().downcast_ref::<Actor>() else { return };
     let Some(w) = a.widget() else { return };
     let mine = w
@@ -1273,7 +1273,7 @@ pub fn step_actor(actor: &dyn Heap) {
         .is_some_and(|x| std::ptr::eq(Rc::as_ptr(x) as *const u8, a as *const Actor as *const u8));
     if mine {
         let mut k = a.kind.borrow_mut();
-        k.step(&Some(w));
+        k.step(vm, &Some(w));
     }
 }
 
@@ -1687,7 +1687,7 @@ pub fn install_actor_natives(rt: Weak<dyn RuntimeHooks>, menu: &Module) {
                 t.base.property(
                     "period",
                     move || Value::Float(r.upgrade().map_or(0.0, |t| 1.0 / max2(t.st.borrow().stride * 60.0, 1e-6))),
-                    Some(Box::new(move |v| {
+                    Some(Box::new(move |_, v| {
                         if let Some(t) = wr.upgrade() {
                             t.st.borrow_mut().stride = 1.0 / max2(v.as_float() * 60.0, 1e-3);
                         }
@@ -1698,7 +1698,7 @@ pub fn install_actor_natives(rt: Weak<dyn RuntimeHooks>, menu: &Module) {
                     t.base.property(
                         name,
                         move || Value::Float(r.upgrade().map_or(0.0, |t| *get(&mut t.st.borrow_mut()))),
-                        Some(Box::new(move |v| {
+                        Some(Box::new(move |_, v| {
                             if v.is_number()
                                 && let Some(t) = w.upgrade()
                             {
@@ -1720,7 +1720,7 @@ pub fn install_actor_natives(rt: Weak<dyn RuntimeHooks>, menu: &Module) {
                             "capture"
                         })
                     },
-                    Some(Box::new(move |v| {
+                    Some(Box::new(move |_, v| {
                         if let Some(t) = wr.upgrade() {
                             t.st.borrow_mut().ty = match v {
                                 Value::Str(s) => {
@@ -1769,7 +1769,7 @@ pub fn install_actor_natives(rt: Weak<dyn RuntimeHooks>, menu: &Module) {
                 w.base.property(
                     name,
                     move || Value::Float(r.upgrade().map_or(0.0, |w| get(&w).get() as f32)),
-                    Some(Box::new(move |v| {
+                    Some(Box::new(move |_, v| {
                         if v.is_number()
                             && let Some(w) = wr.upgrade()
                         {

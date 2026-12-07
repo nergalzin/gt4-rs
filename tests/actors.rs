@@ -52,9 +52,9 @@ impl World {
     fn widget(&self, name: &str) -> Rc<LiveWidget> {
         self.page.child(name).unwrap()
     }
-    fn step(&self, actor: &Value, n: usize) {
+    fn step(&mut self, actor: &Value, n: usize) {
         for _ in 0..n {
-            step_actor(&*actor.heap().unwrap());
+            step_actor(&mut self.vm, &*actor.heap().unwrap());
         }
     }
 }

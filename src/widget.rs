@@ -79,7 +79,7 @@ pub trait RuntimeHooks {
         None
     }
     /// An attribute of a script's object (a color object's `r`), as the interpreter reads it.
-    fn attribute_of(&self, _of: &Value, _name: &str) -> Value {
+    fn attribute_of(&self, _vm: &mut Vm, _of: &Value, _name: &str) -> Value {
         Value::Nil
     }
     /// `widget.index = i`; `notify`: the script's onValueChanged is called.
@@ -97,7 +97,7 @@ pub trait RuntimeHooks {
     /// One call of `main::sound` (or of its `midi` and `stream` objects): `sound("sound", "play", ["cursor"])`.
     fn sound(&self, _object: &str, _method: &str, _args: &[Value]) {}
     /// The widget's script function `name` called now (when it has one).
-    fn call_now(&self, _w: &Rc<LiveWidget>, _name: &str, _args: Vec<Value>) {}
+    fn call_now(&self, _vm: &mut Vm, _w: &Rc<LiveWidget>, _name: &str, _args: Vec<Value>) {}
     /// The same, queued for the event thread.
     fn queue_call(&self, _w: &Rc<LiveWidget>, _name: &str, _args: Vec<Value>) {}
     /// The focus put on `w` in `page` (none: taken off).
@@ -1219,7 +1219,7 @@ fn common_member(w: &Rc<LiveWidget>, n: &str) -> Option<Rc<dyn Reference>> {
                 Some(a) => object_value(a),
                 None => Value::Nil,
             };
-            let write: Box<dyn Fn(&Value)> = Box::new(move |v| {
+            let write: crate::native::Write = Box::new(move |_, v| {
                 if let Some(s) = wr.upgrade() {
                     crate::actors::attach_actor(&s, v);
                 }
@@ -1421,7 +1421,7 @@ impl Heap for LiveWidget {
         if n == "name" {
             let (r, w) = (Rc::downgrade(&me), Rc::downgrade(&me));
             let read = move || Value::string(r.upgrade().map(|s| s.name()).unwrap_or_default());
-            let write: Box<dyn Fn(&Value)> = Box::new(move |v| {
+            let write: crate::native::Write = Box::new(move |_, v| {
                 if let Some(s) = w.upgrade() {
                     s.rename(&v.to_text());
                 }

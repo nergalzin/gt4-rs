@@ -51,7 +51,7 @@ impl RuntimeHooks for Stand {
         }
     }
     fn set_index(&self, w: &W, index: i32, notify: bool) {
-        widget_set_index(self, w, index, notify);
+        widget_set_index(self, None, w, index, notify);
     }
     fn navigate_sound(&self, page: &W) {
         let name =

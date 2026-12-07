@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub type Read = Box<dyn Fn() -> Value>;
-pub type Write = Box<dyn Fn(&Value)>;
+pub type Write = Box<dyn Fn(&mut Vm, &Value)>;
 
 /// An attribute read and written through functions.
 pub struct Accessor {
@@ -35,9 +35,9 @@ impl Reference for Accessor {
     fn get(&self, _vm: &mut Vm) -> R<Value> {
         Ok(self.read())
     }
-    fn set(&self, _vm: &mut Vm, v: &Value) -> R<()> {
+    fn set(&self, vm: &mut Vm, v: &Value) -> R<()> {
         if let Some(w) = self.write.borrow().as_ref() {
-            w(v);
+            w(vm, v);
         }
         Ok(())
     }

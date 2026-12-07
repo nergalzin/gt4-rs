@@ -9,7 +9,7 @@ use gt4rs::classes::*;
 use gt4rs::disc::Disc;
 use gt4rs::layout::{Property, parse_layout};
 use gt4rs::native::{Object, object_value};
-use gt4rs::vm::{Value, Variable};
+use gt4rs::vm::{Value, Variable, Vm};
 use gt4rs::widget::{Key, ListItem, LiveWidget, RuntimeHooks};
 use std::cell::RefCell;
 use std::fmt::Write;
@@ -52,7 +52,7 @@ impl RuntimeHooks for Stand {
         }
     }
     fn set_index(&self, w: &W, index: i32, notify: bool) {
-        widget_set_index(self, w, index, notify);
+        widget_set_index(self, None, w, index, notify);
     }
     fn navigate_sound(&self, page: &W) {
         let name =
@@ -170,6 +170,8 @@ fn main() {
     let stand = Rc::new(Stand { sounds: RefCell::new(Vec::new()), context: Value::Object(Object::new("context")) });
     let hooks: Rc<dyn RuntimeHooks> = stand.clone();
     let weak: Weak<dyn RuntimeHooks> = Rc::downgrade(&hooks);
+    let mut vm = Vm::new(None);
+    vm.stub_natives = true;
     let keys = [
         Key::Right,
         Key::Left,
@@ -268,7 +270,7 @@ fn main() {
                     let r = if w.is("ListBox") {
                         list_key_after(&*hooks, w, k)
                     } else {
-                        let mut r = widget_key(&*hooks, w, k);
+                        let mut r = widget_key(&*hooks, &mut vm, w, k);
                         if !r && w.is("ScaleBar") {
                             r = scale_bar_key_after(&*hooks, w, k);
                         }

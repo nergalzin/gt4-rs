@@ -24,7 +24,7 @@ impl RuntimeHooks for Mock {
     fn sound(&self, _o: &str, _m: &str, args: &[Value]) {
         self.log.borrow_mut().push(format!("sound:{}", args[0].as_string()));
     }
-    fn call_now(&self, w: &Rc<LiveWidget>, name: &str, args: Vec<Value>) {
+    fn call_now(&self, _vm: &mut Vm, w: &Rc<LiveWidget>, name: &str, args: Vec<Value>) {
         let a: Vec<String> = args.iter().map(Value::to_text).collect();
         self.log.borrow_mut().push(format!("call:{}:{name}({})", w.name(), a.join(",")));
     }
@@ -66,17 +66,18 @@ const SLIDER: &str = r#"RootWindow { name string {"P"} geometry rectangle {0 0 6
 // A slider holds a whole index in its range, moves by `step`, tells the script at once and plays a sound.
 #[test]
 fn a_slider_moves_by_its_step_and_tells_the_script() {
+    let mut vm = Vm::new(None);
     let (m, h) = mock();
     let p = page(SLIDER, &h);
     let s = p.child("S").unwrap();
-    assert!(bar_key(&*h, &s, Key::Right)); // 3 + 2
+    assert!(bar_key(&*h, &mut vm, &s, Key::Right)); // 3 + 2
     assert_eq!(s.index(), 5);
     assert_eq!(log(&m), ["sound:param", "call:S:onValueChanged(ctx,5)"]);
-    assert!(!bar_key(&*h, &s, Key::Right)); // held at the end: the key goes on
+    assert!(!bar_key(&*h, &mut vm, &s, Key::Right)); // held at the end: the key goes on
     assert_eq!(s.index(), 5);
     assert_eq!(log(&m).len(), 2);
     s.set_int("repeat", 1);
-    assert!(bar_key(&*h, &s, Key::Right)); // wraps: 1 + ((7 - 1) % 5)
+    assert!(bar_key(&*h, &mut vm, &s, Key::Right)); // wraps: 1 + ((7 - 1) % 5)
     assert_eq!(s.index(), 2);
     assert_eq!(s.num("min"), 1.0); // the range was read once
     assert_eq!(s.num("max"), 5.0);
@@ -104,10 +105,11 @@ const SCALE: &str = r#"RootWindow { name string {"P"} geometry rectangle {0 0 64
 // A scale bar's value moves a step along the key (held to its range), and the value and the step are told (queued).
 #[test]
 fn a_scale_bar_moves_a_step() {
+    let mut vm = Vm::new(None);
     let (m, h) = mock();
     let p = page(SCALE, &h);
     let b = p.child("B").unwrap();
-    assert!(!bar_key(&*h, &b, Key::Right)); // the script's own handling has the key first
+    assert!(!bar_key(&*h, &mut vm, &b, Key::Right)); // the script's own handling has the key first
     assert_eq!(log(&m), ["queue:B:onStepChanged/2"]); // a press along it starts a hold
     assert!(scale_bar_key_after(&*h, &b, Key::Right)); // 9 + 4, held to 10
     assert_eq!(b.num("value"), 10.0);
@@ -161,10 +163,11 @@ fn the_index_skips_insensitive_rows() {
 // and fades the popup in; closing with cancel puts the old index back.
 #[test]
 fn opening_and_closing_an_option_menu() {
+    let mut vm = Vm::new(None);
     let (m, h) = mock();
     let p = page(OPTION, &h); // (the page holds its widgets' parents: it must stay)
     let menu = p.child("Menu").unwrap();
-    option_open(&*h, &menu);
+    option_open(&*h, &mut vm, &menu);
     let list = menu.child("popup").unwrap().child("vbox").unwrap();
     assert_eq!(menu.num("is_popuped"), 1.0);
     assert_eq!((visible(&menu, "a"), visible(&menu, "b"), visible(&menu, "c")), (1.0, 1.0, 1.0));
@@ -182,16 +185,16 @@ fn opening_and_closing_an_option_menu() {
     option_move(&menu, 1);
     assert_eq!(menu.index(), 2);
     m.log.borrow_mut().clear();
-    option_close(&*h, &menu, true);
+    option_close(&*h, &mut vm, &menu, true);
     assert_eq!(menu.index(), 0);
     assert_eq!(menu.num("is_popuped"), 0.0);
     assert_eq!(visible(&menu, "c"), 0.0);
     assert_eq!(log(&m), ["sound:cursor", "focus:Menu", "call:Menu:onPopupClosed(ctx)"]);
     // closing with accept keeps the choice and tells the script
-    option_open(&*h, &menu);
+    option_open(&*h, &mut vm, &menu);
     option_move(&menu, 1);
     m.log.borrow_mut().clear();
-    option_close(&*h, &menu, false);
+    option_close(&*h, &mut vm, &menu, false);
     assert_eq!(menu.index(), 2);
     assert_eq!(
         log(&m),

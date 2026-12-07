@@ -26,7 +26,7 @@ fn attr(read: impl Fn() -> Value + 'static, write: Option<Write>) -> Member {
     Some(a)
 }
 
-fn writer(f: impl Fn(&Value) + 'static) -> Option<Write> {
+fn writer(f: impl Fn(&mut Vm, &Value) + 'static) -> Option<Write> {
     Some(Box::new(f))
 }
 
@@ -155,7 +155,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                         let f = r.focus.borrow().focus.upgrade();
                         widget_value(f.as_ref())
                     },
-                    writer(move |v| up(&rtw).set_focus(&wr, widget_of(v).as_ref())),
+                    writer(move |_vm, v| up(&rtw).set_focus(&wr, widget_of(v).as_ref())),
                 );
             }
             "isClosed" => {
@@ -184,9 +184,9 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
     if ty == "SelectBox" || ty == "SelectBar" {
         let mv = |step: i32| -> Native {
             let (rtw, w) = (rtw.clone(), w.clone());
-            Box::new(move |_, _, _| {
+            Box::new(move |vm, _, _| {
                 let before = w.index();
-                widget_set_index(&*up(&rtw), &w, before + step, true);
+                widget_set_index(&*up(&rtw), Some(vm), &w, before + step, true);
                 Ok(Value::Int((w.index() != before) as i32))
             })
         };
@@ -195,8 +195,8 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
             "decIndex" => return func(mv(-1)),
             "moveIndex" => {
                 let (rtw, w) = (rtw, w.clone());
-                return func(Box::new(move |_, _, a| {
-                    widget_set_index(&*up(&rtw), &w, arg_int(a, if a.len() > 1 { 1 } else { 0 }, 0), true);
+                return func(Box::new(move |vm, _, a| {
+                    widget_set_index(&*up(&rtw), Some(vm), &w, arg_int(a, if a.len() > 1 { 1 } else { 0 }, 0), true);
                     Ok(Value::Nil)
                 }));
             }
@@ -314,13 +314,13 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
             // shows.
             "selected_item" => {
                 let w = w.clone();
-                return attr(move || item_at(&option_items(&w), w.index()), writer(|_| {}));
+                return attr(move || item_at(&option_items(&w), w.index()), writer(|_, _| {}));
             }
             "setIndex" => {
                 // (context, index)
                 let (rtw, w) = (rtw, w.clone());
                 return func(Box::new(move |_, _, a| {
-                    widget_set_index(&*up(&rtw), &w, arg_int(a, if a.len() > 1 { 1 } else { 0 }, 0), false);
+                    widget_set_index(&*up(&rtw), None, &w, arg_int(a, if a.len() > 1 { 1 } else { 0 }, 0), false);
                     Ok(Value::Nil)
                 }));
             }
@@ -363,7 +363,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                         item.set("insensitive", &Value::Int(off as i32));
                     }
                     if chosen_off {
-                        widget_set_index(&*up(&rtw), &w, 0, false);
+                        widget_set_index(&*up(&rtw), None, &w, 0, false);
                     }
                     Ok(Value::Nil)
                 }));
@@ -392,7 +392,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::Int(r.index()),
-                        writer(move |v| {
+                        writer(move |_vm, v| {
                             let (lo, hi) = (wr.num("min") as i32, wr.num("max") as i32);
                             wr.set_int("index", clamp_i(num(v) as i32, lo, hi));
                             wr.set_num("bar_shown", num(v)); // shown as given: an index out of the range slides in
@@ -404,21 +404,21 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::Int(r.num("min") as i32),
-                        writer(move |v| set_range(&wr, num(v) as i32, wr.num("max") as i32 + 1)),
+                        writer(move |_vm, v| set_range(&wr, num(v) as i32, wr.num("max") as i32 + 1)),
                     );
                 }
                 "max" => {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::Int(r.num("max") as i32),
-                        writer(move |v| set_range(&wr, wr.num("min") as i32, num(v) as i32)),
+                        writer(move |_vm, v| set_range(&wr, wr.num("min") as i32, num(v) as i32)),
                     );
                 }
                 "range" => {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::array(vec![Value::Int(r.num("min") as i32), Value::Int(r.num("max") as i32)]),
-                        writer(move |v| {
+                        writer(move |_vm, v| {
                             if let Some(l) = v.items()
                                 && l.borrow().len() >= 2
                             {
@@ -433,7 +433,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     let name2 = name.clone();
                     return attr(
                         move || Value::Int(r.num(&name) as i32),
-                        writer(move |v| wr.set_int(&name2, num(v) as i32)),
+                        writer(move |_vm, v| wr.set_int(&name2, num(v) as i32)),
                     );
                 }
                 "is_popuped" => {
@@ -461,7 +461,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                 let (r, wr) = (w.clone(), w.clone());
                 attr(
                     move || Value::number(r.num_or(name, fallback)),
-                    writer(move |v| wr.set_num(name, if clamp_it { clamped(&wr, num(v)) } else { num(v) })),
+                    writer(move |_vm, v| wr.set_num(name, if clamp_it { clamped(&wr, num(v)) } else { num(v) })),
                 )
             };
             match n {
@@ -476,14 +476,14 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                             let v = r.num_or("value", 0.0);
                             Value::Int((if v >= 0.0 { v + 0.5 } else { v - 0.5 }) as i32)
                         },
-                        writer(move |v| wr.set_num("value", clamped(&wr, num(v)))),
+                        writer(move |_vm, v| wr.set_num("value", clamped(&wr, num(v)))),
                     );
                 }
                 "min" => {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::number(r.num_or("min", 0.0)),
-                        writer(move |v| {
+                        writer(move |_vm, v| {
                             wr.set_num("min", num(v));
                             wr.set_num("display_min", num(v));
                         }),
@@ -493,7 +493,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::number(r.num_or("max", 100.0)),
-                        writer(move |v| {
+                        writer(move |_vm, v| {
                             wr.set_num("max", num(v));
                             wr.set_num("display_max", num(v));
                         }),
@@ -508,7 +508,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                                 Value::number(r.num_or("max", 100.0)),
                             ])
                         },
-                        writer(move |v| {
+                        writer(move |_vm, v| {
                             let Some(l) = v.items() else { return };
                             let l = l.borrow();
                             if l.len() < 2 {
@@ -528,7 +528,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     let (r, wr) = (w.clone(), w.clone());
                     return attr(
                         move || Value::Int(popup_open(&r) as i32),
-                        writer(move |v| wr.set_int("is_popuped", v.truthy() as i32)),
+                        writer(move |_vm, v| wr.set_int("is_popuped", v.truthy() as i32)),
                     );
                 }
                 "cancel" => {
@@ -628,7 +628,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                 let (r, wr) = (w.clone(), w.clone());
                 return attr(
                     move || Value::Int(list_focus_index(&r)),
-                    writer(move |v| lb_set_focus(&wr, if v.is_number() { v.as_float() as i32 } else { 0 })),
+                    writer(move |_vm, v| lb_set_focus(&wr, if v.is_number() { v.as_float() as i32 } else { 0 })),
                 );
             }
             // the same as v_justify (the registration's 0x2AF470)
@@ -636,7 +636,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                 let (r, wr) = (w.clone(), w.clone());
                 return attr(
                     move || Value::number(r.num_or("v_justify", 0.0)),
-                    writer(move |v| wr.set_num("v_justify", if v.is_number() { v.as_float() } else { 0.0 })),
+                    writer(move |_vm, v| wr.set_num("v_justify", if v.is_number() { v.as_float() } else { 0.0 })),
                 );
             }
             "update_callback" | "visible_callback" | "focus_callback" => return kept(w, n, || Value::Nil),
@@ -661,7 +661,9 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                 let (r, wr) = (w.clone(), w.clone());
                 return attr(
                     move || Value::Int(r.list.borrow().drag),
-                    writer(move |v| wr.list.borrow_mut().drag = if v.is_number() { v.as_float() as i32 } else { -1 }),
+                    writer(move |_vm, v| {
+                        wr.list.borrow_mut().drag = if v.is_number() { v.as_float() as i32 } else { -1 }
+                    }),
                 );
             }
             _ => {}
@@ -739,13 +741,13 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
             let (r, wr, rtw) = (w.clone(), w.clone(), rtw);
             return attr(
                 move || r.get("text_color"),
-                writer(move |v| {
+                writer(move |vm, v| {
                     // A color object (MColorObject: its r, g, b, a, 0 .. 1), as the diary's days give it.
                     let rt = up(&rtw);
-                    if v.kind() == Kind::Object && rt.attribute_of(v, "r").is_number() {
+                    if v.kind() == Kind::Object && rt.attribute_of(vm, v, "r").is_number() {
                         let mut rgba = Vec::new();
                         for part in ["r", "g", "b", "a"] {
-                            let p = rt.attribute_of(v, part);
+                            let p = rt.attribute_of(vm, v, part);
                             let f = if p.is_number() { clamp_f(p.as_float(), 0.0, 1.0) } else { 1.0 };
                             rgba.push(Value::Int((f * 255.0).round() as i32));
                         }
@@ -786,7 +788,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                         None => key,
                     })
                 },
-                writer(move |v| wr.set_property("value", v)),
+                writer(move |_vm, v| wr.set_property("value", v)),
             );
         }
         if n == "getTextSize" {
@@ -878,7 +880,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
                     }
                     Value::number(if edge == 1 || edge == 3 { 1.0 } else { 0.0 })
                 },
-                writer(move |v| set_texcoord_edge(&wr, edge, if v.is_number() { v.as_float() } else { 0.0 })),
+                writer(move |_vm, v| set_texcoord_edge(&wr, edge, if v.is_number() { v.as_float() } else { 0.0 })),
             );
         }
     }
@@ -1003,7 +1005,7 @@ pub fn widget_class_member(w: &W, n: &str) -> Member {
             let (r, wr) = (w.clone(), w.clone());
             return attr(
                 move || Value::string(r.data.borrow().text("car_code", "")),
-                writer(move |v| {
+                writer(move |_vm, v| {
                     wr.set_property("car_code", &Value::string(if v.is_nil() { String::new() } else { v.to_text() }))
                 }),
             );
