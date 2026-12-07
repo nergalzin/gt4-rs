@@ -35,3 +35,18 @@ fn spec2_every_script_reads() {
     }
     assert_eq!((read, instructions, functions), (615, 605_394, 6_471));
 }
+
+#[test]
+fn spec2_every_layout_parses() {
+    let Some(d) = disc() else { return };
+    let (mut n, mut widgets) = (0, 0);
+    for p in d.paths().into_iter().filter(|p| p.ends_with(".mproject") || p.ends_with(".mwidget")) {
+        let data = d.read(p).unwrap();
+        let text = String::from_utf8_lossy(&data);
+        let w = gt4rs::layout::parse_layout(&text).unwrap_or_else(|e| panic!("{p}: {e}"));
+        n += 1;
+        widgets += w.count();
+    }
+    println!("{n} layouts, {widgets} widgets");
+    assert!(n > 40 && widgets > 10_000);
+}
