@@ -651,7 +651,28 @@ struct Node {
     parent: Option<usize>,
 }
 
+impl Default for PackTree {
+    fn default() -> Self {
+        PackTree::new()
+    }
+}
+
 impl PackTree {
+    /// An empty tree; widgets are added with `add_node`.
+    pub fn new() -> PackTree {
+        PackTree { nodes: Vec::new() }
+    }
+
+    /// A widget's data (without its children) added under `parent`; its id (the first is the root, `0`).
+    pub fn add_node(&mut self, data: Widget, parent: Option<usize>) -> usize {
+        let id = self.nodes.len();
+        self.nodes.push(Node { data, children: Vec::new(), parent });
+        if let Some(p) = parent {
+            self.nodes[p].children.push(id);
+        }
+        id
+    }
+
     /// The widgets of `layout` (a page, or a project). The root is `0`.
     pub fn build(layout: &Widget) -> PackTree {
         let mut t = PackTree { nodes: Vec::new() };

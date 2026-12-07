@@ -15,6 +15,9 @@ license texts are in [LICENSE](LICENSE), as the license requires.
 | `src/float_text.rs` | GT4 Revisited `src/gt4r/script/float_text.{h,cpp}` |
 | `src/vm.rs` | GT4 Revisited `src/gt4r/script/vm.{h,cpp}` (ownership redesigned for Rust) |
 | `tests/vm.rs` | GT4 Revisited `tests/test_vm.cpp` |
+| `src/widget.rs` | GT4 Revisited `src/gt4r/menu/widgets.cpp` and the widget part of `src/gt4r/menu/runtime.h` (the module held inside the widget, `RuntimeHooks` and the packing on a copy are ours) |
+| `src/native.rs` | GT4 Revisited `src/gt4r/menu/native.h` |
+| `tests/widget.rs` | Written here |
 | `src/packing.rs` | GT4 Revisited `src/gt4r/menu/packing.cpp` (the host trait and the `Beta` rules are ours) |
 | `tests/packing.rs` | GT4 Revisited `tests/test_menu_run.cpp` (`disc_menu_packing_keeps_the_layouts`); the other tests are ours |
 | `src/layout.rs` | GT4 Revisited `src/gt4r/menu/layout.{h,cpp}` (the Spec II / Beta packing names in it are ours; `Widget::is_face`, `visible` and `set_number` are from `widgets.cpp` and `runtime.h`) |

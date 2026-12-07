@@ -1,6 +1,6 @@
 # Architecture
 
-How the code is laid out as of phase 3 (the script interpreter and the layout packing), and why. Update this file when a layer is added.
+How the code is laid out as of phase 3 (the script interpreter, the layout packing and the live widgets), and why. Update this file when a layer is added.
 
 ## Layers, bottom up
 
@@ -18,6 +18,8 @@ How the code is laid out as of phase 3 (the script interpreter and the layout pa
         |
    vm.rs        the script interpreter, built on adc, ee_float and float_text
    packing.rs   the boxes' packing over a layout's widget tree (through the PackHost trait)
+   native.rs    objects of the program's own classes, as scripts see them
+   widget.rs    live widgets: a page's widgets as scripts read and change them (through the RuntimeHooks trait)
         |
    (next)       the game's menu classes, packing, drawing: see ROADMAP.md
 ```
@@ -29,7 +31,7 @@ Everything below `vm.rs` is a pure function of bytes: no globals, no I/O except 
 | File | Origin |
 |---|---|
 | `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs`, `tools/compare/probe.cpp` | Written here from the documented formats, checked on a real disc |
-| `float_text.rs`, `layout.rs`, `vm.rs`, `packing.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
+| `float_text.rs`, `layout.rs`, `vm.rs`, `packing.rs`, `widget.rs`, `native.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
 
 ## Design decisions
 
@@ -57,6 +59,10 @@ interpreter on its own test thread.
 **The runtime's widget is not needed to pack.** The original packs its `LiveWidget`, which is the menu runtime. Here packing
 works over the `PackHost` trait (a widget's layout data, children, parent, setting a number), so it was translated and checked
 before the runtime exists; the runtime's widget will implement the trait. See [PACKING.md](PACKING.md).
+
+**The runtime is reached through traits.** Packing asks a `PackHost`, a widget asks `RuntimeHooks`: the pieces of the original that
+reach the runtime through a pointer are translated and checked before the runtime exists, and the runtime implements the
+traits. A widget holds a script module inside it (its functions, statics and children by name) rather than being one.
 
 ## Errors
 

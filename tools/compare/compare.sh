@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Runs the same work on GT4 Revisited's C++ code and on this crate's, and compares what each leaves:
 #   - every readable script's top level (status, instructions run, stand-in uses, the whole state of the interpreter, errors);
-#   - the rectangle of every widget after packing each page of four projects (retail rules).
+#   - the rectangle of every widget after packing each page of four projects (retail rules);
+#   - the live widgets of those pages: every attribute a script can read, after building, packing, resizing, copying, appending
+#     and renaming.
 #
 #   tools/compare/compare.sh <disc.iso> <GT4-revisited folder, already built with cmake/ninja in build/>
 #
@@ -35,7 +37,14 @@ c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" 
 (cd "$root" && cargo build --release --example packing_dump 2> /dev/null)
 "$root/target/release/examples/packing_dump" "$iso" > "$work/pack_rs.tsv"
 
-# 4. Compare.
+# 4. Live widgets: build, read, pack, resize, copy, append and rename every page of four projects.
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_widgets.cpp" -o "$work/probe_widgets" "${libs[@]}" -lm
+"$work/probe_widgets" "$iso" > "$work/w_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example widget_dump 2> /dev/null)
+"$root/target/release/examples/widget_dump" "$iso" > "$work/w_rs.txt"
+
+# 5. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -52,6 +61,14 @@ if cmp -s "$work/pack_cpp.tsv" "$work/pack_rs.tsv"; then
 else
     echo "packing:  DIFFERENT. First widgets that differ:"
     diff "$work/pack_cpp.tsv" "$work/pack_rs.tsv" | grep '^[<>]' | head -10
+    status=1
+fi
+lines=$(wc -l < "$work/w_cpp.txt")
+if cmp -s "$work/w_cpp.txt" "$work/w_rs.txt"; then
+    echo "widgets:  identical: $lines lines of attributes and tree operations"
+else
+    echo "widgets:  DIFFERENT. First lines that differ:"
+    diff "$work/w_cpp.txt" "$work/w_rs.txt" | grep '^[<>]' | head -10
     status=1
 fi
 exit $status

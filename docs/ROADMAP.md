@@ -7,7 +7,7 @@ Arcade, saves and the PCSX2 texture pack.
 | # | Step | State |
 |---|---|---|
 | 1 | Disc layer | **Done** |
-| 2 | Menu scripts | **Interpreter done**, game's classes next |
+| 2 | Menu scripts | Interpreter, native objects and **widgets done**; widget classes, actors, runtime and game objects next |
 | 3 | Menu layouts | **Packing done** (14 widgets wait for fonts) |
 | 4 | Pictures and text | Not started |
 | 5 | Window and drawing | Not started (graphics library undecided) |
@@ -26,9 +26,21 @@ Done: the `.adc` reader (versions 5 and 7), the PS2 float model, the game's floa
 ([SCRIPTS.md](SCRIPTS.md)). 611 of the 615 scripts run their top level with stand-ins; the boot project builds the
 course list.
 
-Next: the game's own classes the scripts call (`MManager`, widgets, lists, focus, keys), from GT4 Revisited's
-`src/gt4r/menu/runtime.cpp`, `widgets.cpp` and `widget_classes.cpp` (about 4,300 lines). The check: the page sequence under
-simulated keys equals the C++'s, and the four scripts that still stop run to their end.
+Done since: the live widgets ([WIDGETS.md](WIDGETS.md), from `widgets.cpp`, `native.h` and the widget part of `runtime.h`; 448,308
+lines of what scripts read and do to their widgets equal the C++ port's).
+
+Next, from GT4 Revisited's `src/gt4r/menu/`, in this order (line counts are the original's; the first estimate of about 4,300
+lines for all of it was low, because the four scripts that still stop need the game's objects too):
+
+| Part | Lines | What it is |
+|---|---|---|
+| `widget_classes.cpp` | 2,216 | The widget classes' own members: root window, select box, option menu, scale bar, slider, list box |
+| `actors.cpp` | 930 | Actors (fade, move, blink), transitions, watchers |
+| `runtime.cpp` | 1,417 | The runtime: booting, events and keys, focus, the frame |
+| `game_natives.cpp`, `game.cpp` and what they need | 2,600 and more | `main::game`, `MGame`, `MSystem`, ...: the objects the four scripts that stop are waiting for |
+
+The check for each: the page sequence under simulated keys equals the C++'s, and the four scripts that still stop run to their
+end.
 
 Done: the comparison with the C++ original (`tools/compare/compare.sh`): all 615 scripts leave identical state on both
 interpreters, and the same four stop. It covers only what the top levels run; see [SCRIPTS.md](SCRIPTS.md).

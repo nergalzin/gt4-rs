@@ -10,9 +10,11 @@ pub mod elf;
 pub mod float_text;
 pub mod iso;
 pub mod layout;
+pub mod native;
 pub mod packing;
 pub mod vm;
 pub mod vol;
+pub mod widget;
 
 pub type Result<T> = std::result::Result<T, Error>;
 

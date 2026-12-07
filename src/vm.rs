@@ -572,8 +572,9 @@ impl Reference for Element {
 
 /// A module, or a class (a module that makes objects).
 pub struct Module {
-    pub name: String,
-    pub parent: Weak<Module>,
+    /// Both can change: a widget is renamed and moved to another parent.
+    pub name: RefCell<String>,
+    pub parent: RefCell<Weak<Module>>,
     me: Weak<Module>,
     pub is_class: Cell<bool>,
     /// A class's.
@@ -592,8 +593,8 @@ pub struct Module {
 impl Module {
     pub fn new(name: &str, parent: Option<&Rc<Module>>, is_class: bool) -> Rc<Module> {
         Rc::new_cyclic(|me| Module {
-            name: name.to_string(),
-            parent: parent.map(Rc::downgrade).unwrap_or_default(),
+            name: RefCell::new(name.to_string()),
+            parent: RefCell::new(parent.map(Rc::downgrade).unwrap_or_default()),
             me: me.clone(),
             is_class: Cell::new(is_class),
             base: RefCell::new(None),
@@ -633,10 +634,11 @@ impl Module {
 
     /// "BootProject::MovieRoot".
     pub fn path(&self) -> String {
-        match self.parent.upgrade() {
+        let up = self.parent.borrow().upgrade();
+        match up {
             // the root's own name is left off
-            Some(up) if up.parent.upgrade().is_some() => format!("{}::{}", up.path(), self.name),
-            _ => self.name.clone(),
+            Some(up) if up.parent.borrow().upgrade().is_some() => format!("{}::{}", up.path(), self.name.borrow()),
+            _ => self.name.borrow().clone(),
         }
     }
 
@@ -1243,7 +1245,7 @@ fn module_method(this: &Value, name: &str) -> Option<Rc<dyn Reference>> {
         v.as_module().expect("a module value has a module")
     }
     match name {
-        "name" => Some(Variable::new(Value::string(module(this).name.clone()))),
+        "name" => Some(Variable::new(Value::string(module(this).name.borrow().clone()))),
         "defined" => Some(method("defined", this, |_, m, a| {
             Ok(Value::Int((!a.is_empty() && module(m).find(&a[0].to_text()).is_some()) as i32))
         })),
@@ -1648,7 +1650,7 @@ impl Vm {
                 continue;
             }
             if matches!(&v, Value::Module(h) if std::ptr::addr_eq(Rc::as_ptr(h), Rc::as_ptr(&self.root)))
-                && part == self.root.name
+                && part == self.root.name.borrow().as_str()
             {
                 continue;
             }
@@ -2036,7 +2038,7 @@ impl Vm {
                 if let Some(cell) = mm.find(name) {
                     return Some(cell);
                 }
-                m = mm.parent.upgrade();
+                m = mm.parent.borrow().upgrade();
             }
         }
         None
@@ -2065,10 +2067,10 @@ impl Vm {
                     at = Some(r.clone());
                     break 'scopes;
                 }
-                m = mm.parent.upgrade();
+                m = mm.parent.borrow().upgrade();
             }
         }
-        if at.is_none() && first == self.root.name {
+        if at.is_none() && first == self.root.name.borrow().as_str() {
             at = Some(Variable::new(Value::Module(self.root.clone())));
         }
         let mut i = 0;
@@ -2097,7 +2099,7 @@ impl Vm {
                                 break 'stubbed;
                             }
                         }
-                        m = mm.parent.upgrade();
+                        m = mm.parent.borrow().upgrade();
                     }
                 }
                 match found {
@@ -2158,7 +2160,7 @@ impl Vm {
         }
         let parts = if symbols.len() > 1 { symbols.len() - 1 } else { 1 };
         let mut m;
-        if symbols[0] == self.root.name {
+        if symbols[0] == self.root.name.borrow().as_str() {
             m = self.root.clone();
         } else {
             let cell = self.find_name(f, &symbols[0]);

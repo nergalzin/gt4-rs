@@ -5,7 +5,7 @@
 ```bash
 cargo fmt --check                                      # rustfmt.toml: width 120
 cargo clippy --release --all-targets                   # should print no warnings
-cargo test --release                                   # 37 tests, no disc
+cargo test --release                                   # 46 tests, no disc
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # with the disc: the numbers in README.md
 ```
 
@@ -27,9 +27,10 @@ tools/compare/compare.sh "GT4-SPECII-1.10.iso" ~/path/to/GT4-revisited     # the
 ```
 
 It compiles two probes against the C++ project's own build and runs them next to this crate's examples, which write the
-same format: every script's top level on both interpreters (`probe.cpp`, `examples/script_dump.rs`), and every widget's
-rectangle after packing four projects (`probe_packing.cpp`, `examples/packing_dump.rs`). It says `identical` or lists what
-differs (the dumps are left in `$TMPDIR/gt4rs-compare` for `diff -r`). Run it after any change to `src/vm.rs` or `src/packing.rs`. It
+same format: every script's top level on both interpreters (`probe.cpp`, `examples/script_dump.rs`), every widget's
+rectangle after packing four projects (`probe_packing.cpp`, `examples/packing_dump.rs`), and the live widgets of those
+projects (`probe_widgets.cpp`, `examples/widget_dump.rs`). It says `identical` or lists what
+differs (the dumps are left in `$TMPDIR/gt4rs-compare` for `diff -r`). Run it after any change to `src/vm.rs`, `src/packing.rs` or `src/widget.rs`. It
 needs a C++ compiler and a built GT4 Revisited; it is not part of `cargo test`.
 
 For the scripts it compares what the top levels do, not every code path: see the last paragraph of the comparison section in

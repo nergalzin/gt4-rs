@@ -283,7 +283,7 @@ fn read_widget(lx: &mut Lexer, ty: String, depth: u32) -> Result<Widget> {
 }
 
 /// C's strtol, base 10: the leading digits (after blanks and a sign); 0 when there are none.
-fn strtol(s: &str) -> i64 {
+pub(crate) fn strtol(s: &str) -> i64 {
     let b = s.trim_start().as_bytes();
     let (neg, mut i) = match b.first() {
         Some(b'-') => (true, 1),
@@ -299,7 +299,7 @@ fn strtol(s: &str) -> i64 {
 }
 
 /// C's strtof: the longest leading number; 0 when there is none.
-fn strtof(s: &str) -> f32 {
+pub(crate) fn strtof(s: &str) -> f32 {
     let t = s.trim_start();
     let b = t.as_bytes();
     let mut i = 0;
@@ -580,7 +580,7 @@ impl Widget {
         p.items.clear();
     }
 
-    fn property_mut(&mut self, name: &str, ty: &str) -> &mut Property {
+    pub(crate) fn property_mut(&mut self, name: &str, ty: &str) -> &mut Property {
         if let Some(at) = self.properties.iter().position(|p| p.name == name) {
             return &mut self.properties[at];
         }
@@ -594,10 +594,17 @@ impl Widget {
     }
 }
 
-/// A number as a layout property holds it: the digits that read back as the very same float (the original writes an integer as
-/// one and any other number with 9 significant digits; Rust's shortest form reads back the same).
+/// A number as a layout property holds it, as the original writes it: an integer as one, anything else so that it reads back as
+/// the very same float (the original uses 9 significant digits, Rust's shortest form reads back the same). A whole number past
+/// a billion has an exponent, so it reads back as a float and not as an integer.
 pub fn number_text(v: f32) -> String {
-    format!("{v}")
+    if v == v.floor() && v.abs() < 1e9 {
+        format!("{}", v as i32)
+    } else if v == v.floor() {
+        format!("{v:e}")
+    } else {
+        format!("{v}")
+    }
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@ data or assets: everything is read at runtime from a disc image you made from yo
 
 ## Status
 
-**Phase 3 of 8: the menus' scripts run and their boxes are packed; nothing is drawn yet.** There is no window and the game cannot be played.
+**Phase 3 of 8: the menus' scripts run, their boxes are packed and their widgets exist; nothing is drawn yet.** There is no window and the game cannot be played.
 
 | Works now | Not yet |
 |---|---|
@@ -14,6 +14,7 @@ data or assets: everything is read at runtime from a disc image you made from yo
 | The PS2's float arithmetic and the game's float printing | A window, drawing, sound, input |
 | A script interpreter: 611 of the 615 scripts run their top level, and the boot project builds the course list | Saves, the PCSX2 texture pack, the Arcade flow |
 | Layout packing: the boxes' rectangles, by the retail rules (as the C++ port) and by Spec II's | Text measuring (14 dialogs wait for it) |
+| Live widgets: a page's widgets as scripts read and change them, tree and all | The widget classes' own members, actors, the menu runtime |
 
 The plan, step by step, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -69,7 +70,7 @@ interpreter's API.
 ## Tests
 
 ```bash
-cargo test --release                                   # no disc needed (37 tests)
+cargo test --release                                   # no disc needed (46 tests)
 GT4RS_DISC="GT4-SPECII-1.10.iso" cargo test --release  # also the tests that read a Spec II 1.10 image
 ```
 
@@ -79,7 +80,7 @@ their top level.
 
 `tools/compare/compare.sh` runs the same work on GT4 Revisited's C++ code and on this crate and compares what they leave
 behind (it needs a C++ compiler and a built GT4 Revisited): on a Spec II 1.10 image all 615 scripts agree, and so do the
-rectangles of 3,855 packed widgets.
+rectangles of 3,855 packed widgets and 448,308 lines of what scripts can read and do to their widgets.
 
 ## Documentation
 
@@ -89,6 +90,7 @@ rectangles of 3,855 packed widgets.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The layers, the modules, and why the code is shaped as it is |
 | [docs/SCRIPTS.md](docs/SCRIPTS.md) | The script interpreter: values, operators, tasks that wait, stand-ins, API |
 | [docs/PACKING.md](docs/PACKING.md) | How the menus' boxes place their children; the retail and the Spec II rules |
+| [docs/WIDGETS.md](docs/WIDGETS.md) | The live widgets scripts see, and what the runtime still has to answer for them |
 | [docs/ADC.md](docs/ADC.md) | The compiled script format (`.adc`), versions 5 and 7 |
 | [docs/DEVELOPING.md](docs/DEVELOPING.md) | Checks to run, comparing with the C++ original, how to translate a file, which sources may not be read |
 | [NOTICE.md](NOTICE.md) | Which files are translations of GT4 Revisited / GT3 Revisited |
