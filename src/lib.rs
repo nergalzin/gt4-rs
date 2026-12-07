@@ -5,6 +5,7 @@
 
 pub mod adc;
 pub mod disc;
+pub mod ee_float;
 pub mod elf;
 pub mod float_text;
 pub mod iso;
