@@ -13,6 +13,8 @@ license texts are in [LICENSE](LICENSE), as the license requires.
 | File here | Translated from |
 |---|---|
 | `src/float_text.rs` | GT4 Revisited `src/gt4r/script/float_text.{h,cpp}` |
+| `src/vm.rs` | GT4 Revisited `src/gt4r/script/vm.{h,cpp}` (ownership redesigned for Rust) |
+| `tests/vm.rs` | GT4 Revisited `tests/test_vm.cpp` |
 | `src/layout.rs` | GT4 Revisited `src/gt4r/menu/layout.{h,cpp}` (the Spec II / Beta packing names in it are ours) |
 | `src/ee_float.rs` | GT3 Revisited `engine/gt3r/src/base/ee_float.{h,cpp}` |
 

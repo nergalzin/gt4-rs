@@ -2,6 +2,51 @@
 //! the games built on it, Spec II among them). See docs/ADC.md for the layout.
 
 use crate::{fmt_err, u32le, Result};
+use std::rc::Rc;
+
+/// The opcodes by number (version 5's 0 to 36 in the order the game's loader numbers them, then version 7's three).
+pub mod op {
+    pub const ARRAY_PUSH: u8 = 0;
+    pub const ASSIGN: u8 = 1;
+    pub const ATTRIBUTE_DEFINE: u8 = 2;
+    pub const ATTRIBUTE_PUSH: u8 = 3;
+    pub const BINARY_ASSIGN_OPERATOR: u8 = 4;
+    pub const BINARY_OPERATOR: u8 = 5;
+    pub const CALL: u8 = 6;
+    pub const CLASS_DEFINE: u8 = 7;
+    pub const EVAL: u8 = 8;
+    pub const FLOAT_CONST: u8 = 9;
+    pub const FUNCTION_DEFINE: u8 = 10;
+    pub const IMPORT: u8 = 11;
+    pub const INT_CONST: u8 = 12;
+    pub const JUMP: u8 = 13;
+    pub const JUMP_NOT_ZERO: u8 = 14;
+    pub const JUMP_ZERO: u8 = 15;
+    pub const LIST_ASSIGN: u8 = 16;
+    pub const LOCAL_DEFINE: u8 = 17;
+    pub const LOGICAL_AND: u8 = 18;
+    pub const LOGICAL_OR: u8 = 19;
+    pub const METHOD_DEFINE: u8 = 20;
+    pub const MODULE_DEFINE: u8 = 21;
+    pub const NIL_CONST: u8 = 22;
+    pub const NOP: u8 = 23;
+    pub const POP: u8 = 24;
+    pub const PRINT: u8 = 25;
+    pub const REQUIRE: u8 = 26;
+    pub const SET_STATE: u8 = 27;
+    pub const STATIC_DEFINE: u8 = 28;
+    pub const STRING_CONST: u8 = 29;
+    pub const STRING_PUSH: u8 = 30;
+    pub const THROW: u8 = 31;
+    pub const TRY_CATCH: u8 = 32;
+    pub const UNARY_ASSIGN_OPERATOR: u8 = 33;
+    pub const UNARY_OPERATOR: u8 = 34;
+    pub const UNDEF: u8 = 35;
+    pub const VARIABLE_PUSH: u8 = 36;
+    pub const ATTRIBUTE_EVAL: u8 = 37;
+    pub const VARIABLE_EVAL: u8 = 38;
+    pub const SOURCE_FILE: u8 = 39;
+}
 
 pub const NAMES: [&str; 40] = [
     "ARRAY_PUSH", "ASSIGN", "ATTRIBUTE_DEFINE", "ATTRIBUTE_PUSH", "BINARY_ASSIGN_OPERATOR", "BINARY_OPERATOR", "CALL", "CLASS_DEFINE", "EVAL",
@@ -21,7 +66,7 @@ pub enum Operand {
     Name(String),
     Path(Vec<String>),
     /// A function or method: its name and body.
-    Body(String, Box<Code>),
+    Body(String, Rc<Code>),
     /// A class: its name and its base's path.
     Class(String, Vec<String>),
     /// An import: the module's path and the name taken from it.
@@ -130,7 +175,7 @@ impl Reader<'_> {
                 9 => Float(f32::from_bits(self.word()?)),
                 10 | 20 => {
                     let n = self.name()?;
-                    Body(n, Box::new(self.code(depth + 1, version)?))
+                    Body(n, Rc::new(self.code(depth + 1, version)?))
                 }
                 7 => {
                     let n = self.name()?;
