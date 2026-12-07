@@ -24,6 +24,25 @@ pub const FOCUS: i32 = 2;
 pub const PRELIGHT: i32 = 4;
 pub const INSENSITIVE: i32 = 8;
 
+/// The pad as the menus read it (the program turns each button into a key code).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    Up,
+    Down,
+    Left,
+    Right,
+    Accept,
+    Cancel,
+    Start,
+    Select,
+    L1,
+    R1,
+    L2,
+    R2,
+    Square,
+    Triangle,
+}
+
 /// What a widget asks of the runtime it is in (the original reaches it through a `Runtime*`). All have an answer for a widget
 /// with no runtime, which is what a page only drawn has.
 pub trait RuntimeHooks {
@@ -45,8 +64,20 @@ pub trait RuntimeHooks {
     fn children_changed(&self, _w: &Rc<LiveWidget>) {}
     /// `widget.actor = actor` (nil takes it away).
     fn attach_actor(&self, _w: &Rc<LiveWidget>, _actor: &Value) {}
-    /// Sizes and places a select box's rows; `warp` puts them where the index says at once.
-    fn select_box_layout(&self, _w: &Rc<LiveWidget>, _warp: bool) {}
+    /// One call of `main::sound` (or of its `midi` and `stream` objects): `sound("sound", "play", ["cursor"])`.
+    fn sound(&self, _object: &str, _method: &str, _args: &[Value]) {}
+    /// The widget's script function `name` called now (when it has one).
+    fn call_now(&self, _w: &Rc<LiveWidget>, _name: &str, _args: Vec<Value>) {}
+    /// The same, queued for the event thread.
+    fn queue_call(&self, _w: &Rc<LiveWidget>, _name: &str, _args: Vec<Value>) {}
+    /// The focus put on `w` in `page` (none: taken off).
+    fn set_focus(&self, _page: &Rc<LiveWidget>, _w: Option<&Rc<LiveWidget>>) {}
+    /// Whether the key being dealt with is held since an earlier press of it.
+    fn key_repeated(&self) -> bool {
+        false
+    }
+    /// A script function (a value) queued for the event thread; `label` says where it came from.
+    fn queue_function(&self, _f: Value, _args: Vec<Value>, _label: String) {}
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -309,6 +340,64 @@ pub fn own_alpha(w: &LiveWidget) -> f32 {
 // Live widgets
 // ---------------------------------------------------------------------------------------------
 
+/// A list box's row (mListBox's items): the widget the scripts gave or made for the row (none: the template is drawn there,
+/// `drawn` its copy for the row), its place and size in the list, its update countdown and flags.
+#[derive(Default)]
+pub struct ListItem {
+    pub widget: Option<Rc<LiveWidget>>,
+    pub drawn: Option<Rc<LiveWidget>>,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub update: i32,
+    pub visible: bool,
+    pub active: bool,
+    pub insensitive: bool,
+}
+
+/// A list box's state.
+pub struct ListState {
+    pub items: Vec<ListItem>,
+    pub template: Option<Rc<LiveWidget>>,
+    /// The rows in range, now and the picture before.
+    pub first: i32,
+    pub last: i32,
+    pub was_first: i32,
+    pub was_last: i32,
+    /// The focus `focus_callback` last heard.
+    pub told: i32,
+    /// The row being dragged (enterDragMode), -1 none.
+    pub drag: i32,
+    /// postRedraw: every row in range enters again.
+    pub redraw: bool,
+}
+
+impl Default for ListState {
+    fn default() -> Self {
+        ListState {
+            items: Vec::new(),
+            template: None,
+            first: 0,
+            last: -1,
+            was_first: 0,
+            was_last: -1,
+            told: -1,
+            drag: -1,
+            redraw: false,
+        }
+    }
+}
+
+/// A page's focus: the widget that has it, the widgets that have the focus bits (the focus and its parents), and the focus its
+/// last picture had (the focus events).
+#[derive(Default)]
+pub struct FocusState {
+    pub focus: Weak<LiveWidget>,
+    pub chain: Vec<Weak<LiveWidget>>,
+    pub seen: Weak<LiveWidget>,
+}
+
 /// A widget as the scripts see them: a module (its script functions and its children by name) with the layout's properties as
 /// attributes (`widget.visible = 0`, `label.text = "..."`).
 pub struct LiveWidget {
@@ -330,6 +419,13 @@ pub struct LiveWidget {
     /// A select box's: the size of its rows (its first row's).
     pub item_w: Cell<f32>,
     pub item_h: Cell<f32>,
+    /// A list box's rows.
+    pub list: RefCell<ListState>,
+    /// Of a scroll window or list: how far its content is moved.
+    pub scroll: Cell<f32>,
+    pub scroll_target: Cell<f32>,
+    /// A page's focus.
+    pub focus: RefCell<FocusState>,
 }
 
 /// The widget a value is, if it is one.
@@ -367,6 +463,10 @@ impl LiveWidget {
             runtime: RefCell::new(runtime),
             item_w: Cell::new(16.0),
             item_h: Cell::new(16.0),
+            list: RefCell::new(ListState::default()),
+            scroll: Cell::new(0.0),
+            scroll_target: Cell::new(0.0),
+            focus: RefCell::new(FocusState::default()),
         })
     }
 
@@ -436,11 +536,15 @@ impl LiveWidget {
                     break;
                 }
             }
-            if let Some(h) = hooks {
-                h.select_box_layout(&w, true);
-            }
+            crate::classes::select_box_layout(&w, true);
         }
         w
+    }
+
+    /// Makes `parent` its parent without putting it among the parent's children (a list box's rows are its children by turns).
+    pub fn set_parent(&self, parent: &Rc<LiveWidget>) {
+        *self.parent.borrow_mut() = Rc::downgrade(parent);
+        *self.module.parent.borrow_mut() = Rc::downgrade(&parent.module);
     }
 
     pub fn rc(&self) -> Rc<LiveWidget> {
@@ -459,7 +563,7 @@ impl LiveWidget {
         self.data.borrow().ty == ty
     }
 
-    fn hooks(&self) -> Option<Rc<dyn RuntimeHooks>> {
+    pub fn hooks(&self) -> Option<Rc<dyn RuntimeHooks>> {
         self.runtime.borrow().as_ref().and_then(Weak::upgrade)
     }
 
@@ -599,6 +703,35 @@ impl LiveWidget {
         widget_value(Some(&self.rc()))
     }
 
+    // A property read and written as a number, the way the class code does.
+
+    pub fn has(&self, name: &str) -> bool {
+        self.data.borrow().has(name)
+    }
+
+    /// The property as a number; 0 when it is not there.
+    pub fn num(&self, name: &str) -> f32 {
+        self.data.borrow().number(name, 0.0)
+    }
+
+    pub fn num_or(&self, name: &str, fallback: f32) -> f32 {
+        let d = self.data.borrow();
+        if d.has(name) { d.number(name, 0.0) } else { fallback }
+    }
+
+    pub fn set_num(&self, name: &str, v: f32) {
+        self.set_property(name, &Value::Float(v));
+    }
+
+    pub fn set_int(&self, name: &str, v: i32) {
+        self.set_property(name, &Value::Int(v));
+    }
+
+    /// Its rectangle, when it has one.
+    pub fn rect(&self) -> Option<Rect> {
+        self.data.borrow().rect("geometry")
+    }
+
     // -----------------------------------------------------------------------------------------
     // The tree
     // -----------------------------------------------------------------------------------------
@@ -731,10 +864,8 @@ impl LiveWidget {
     /// A box's children are placed anew after one is added or taken away: a select box's rows go to their places at once (the
     /// program's 0x2DA5D0).
     pub fn arrange(&self) {
-        if is_select_box(self)
-            && let Some(h) = self.hooks()
-        {
-            h.select_box_layout(&self.rc(), true);
+        if is_select_box(self) {
+            crate::classes::select_box_layout(self, true);
         }
     }
 
@@ -854,11 +985,8 @@ impl LiveWidget {
         if rect_index(n).is_some_and(|i| i >= 2) {
             self.faces_follow(); // (a face's rectangle is a share of its parent's)
         }
-        if n == "index"
-            && is_select_box(self)
-            && let Some(h) = self.hooks()
-        {
-            h.select_box_layout(&self.rc(), true);
+        if n == "index" && is_select_box(self) {
+            crate::classes::select_box_layout(self, true);
         }
         // A text given directly replaces the one looked up by key.
         if n == "text" && v.is_nil() {

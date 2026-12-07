@@ -19,6 +19,7 @@ How the code is laid out as of phase 3 (the script interpreter, the layout packi
    vm.rs        the script interpreter, built on adc, ee_float and float_text
    packing.rs   the boxes' packing over a layout's widget tree (through the PackHost trait)
    native.rs    objects of the program's own classes, as scripts see them
+   classes.rs   the widget classes' own behaviour: option menu, bars, list box, select box, the focus search
    widget.rs    live widgets: a page's widgets as scripts read and change them (through the RuntimeHooks trait)
         |
    (next)       the game's menu classes, packing, drawing: see ROADMAP.md
@@ -31,7 +32,7 @@ Everything below `vm.rs` is a pure function of bytes: no globals, no I/O except 
 | File | Origin |
 |---|---|
 | `iso.rs`, `vol.rs`, `elf.rs`, `disc.rs`, `adc.rs`, `main.rs`, `tools/compare/probe.cpp` | Written here from the documented formats, checked on a real disc |
-| `float_text.rs`, `layout.rs`, `vm.rs`, `packing.rs`, `widget.rs`, `native.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
+| `float_text.rs`, `layout.rs`, `vm.rs`, `packing.rs`, `widget.rs`, `native.rs`, `classes.rs`, `ee_float.rs` | Translated from GT4 Revisited / GT3 Revisited (see [NOTICE.md](../NOTICE.md)) |
 
 ## Design decisions
 

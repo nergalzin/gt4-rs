@@ -4,6 +4,7 @@
 //! [`adc`] (the menus' compiled scripts). [`disc::Disc`] ties them together.
 
 pub mod adc;
+pub mod classes;
 pub mod disc;
 pub mod ee_float;
 pub mod elf;

@@ -3,7 +3,8 @@
 #   - every readable script's top level (status, instructions run, stand-in uses, the whole state of the interpreter, errors);
 #   - the rectangle of every widget after packing each page of four projects (retail rules);
 #   - the live widgets of those pages: every attribute a script can read, after building, packing, resizing, copying, appending
-#     and renaming.
+#     and renaming;
+#   - the select boxes' layout, the focus search (candidates, first focus) and the visible conditions on those pages.
 #
 #   tools/compare/compare.sh <disc.iso> <GT4-revisited folder, already built with cmake/ninja in build/>
 #
@@ -44,7 +45,14 @@ c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" 
 (cd "$root" && cargo build --release --example widget_dump 2> /dev/null)
 "$root/target/release/examples/widget_dump" "$iso" > "$work/w_rs.txt"
 
-# 5. Compare.
+# 5. Widget classes: select boxes, the focus search and visible conditions on those pages.
+c++ -O2 -std=c++20 -DNDEBUG -DGT3R_GLES=1 -I"$cxx/src" -I"$cxx/engine/gt3r/src" -I"$b/generated" \
+    -I"$b/_deps/libchdr-src/include" "$here/probe_classes.cpp" -o "$work/probe_classes" "${libs[@]}" -lm
+"$work/probe_classes" "$iso" > "$work/c_cpp.txt" 2> /dev/null
+(cd "$root" && cargo build --release --example class_dump 2> /dev/null)
+"$root/target/release/examples/class_dump" "$iso" > "$work/c_rs.txt"
+
+# 6. Compare.
 status=0
 total=$(wc -l < "$work/cpp.tsv")
 if cmp -s "$work/cpp.tsv" "$work/rs.tsv" && diff -rq "$work/cpp" "$work/rs" > /dev/null; then
@@ -69,6 +77,14 @@ if cmp -s "$work/w_cpp.txt" "$work/w_rs.txt"; then
 else
     echo "widgets:  DIFFERENT. First lines that differ:"
     diff "$work/w_cpp.txt" "$work/w_rs.txt" | grep '^[<>]' | head -10
+    status=1
+fi
+lines=$(wc -l < "$work/c_cpp.txt")
+if cmp -s "$work/c_cpp.txt" "$work/c_rs.txt"; then
+    echo "classes:  identical: $lines lines of select boxes, focus candidates and visible conditions"
+else
+    echo "classes:  DIFFERENT. First lines that differ:"
+    diff "$work/c_cpp.txt" "$work/c_rs.txt" | grep '^[<>]' | head -10 | cut -c1-300
     status=1
 fi
 exit $status

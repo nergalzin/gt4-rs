@@ -31,8 +31,7 @@ it is a trait, `RuntimeHooks`, with an answer for every call (a widget with no r
 
 Until the runtime exists, a widget's class members come out as stand-ins (when `Vm::stub_natives` is on) or nil.
 
-Not translated yet, and fields that go with them are not in `LiveWidget` yet: the classes' own state (a list box's rows, scrolling,
-a select box's layout, the model face's turning), focus, and the actors.
+Not translated yet, and fields that go with them are not in `LiveWidget` yet: the model face's turning, and the actors.
 
 ## Checked against the C++ port
 
@@ -50,3 +49,36 @@ worked out by hand).
 `tests/widget.rs`: attributes as the classes give them, a widget without a rectangle, faces following a size set by a script, text
 and values assigned, the tree by script (`appendChild`, name numbering, `countChild`, `getChild`, `removeChild`, `replaceChild`),
 by-name access and stand-ins, a copy, `setColor`, and the runtime's hooks.
+
+## The classes' own behaviour (`src/classes.rs`)
+
+Translated from the first part of GT4 Revisited's `menu/widget_classes.cpp` (about 1,000 of its 2,216 lines). What a class asks of the
+runtime (a sound, calling a script function now or queued, the focus, whether a key is held) is `RuntimeHooks` too.
+
+| Part | Where |
+|---|---|
+| Option menu: open, close, move over the sensitive rows, the popup fading in, a list taller than the page's band scrolling | `option_open`, `option_close`, `option_move`, `step_option_menu`, `arrange_option_menu`, `option_point` |
+| Slider and scale bars: the range, the step, the popup, keys, the pinch sliding after the value | `bar_key`, `scale_bar_key_after`, `arrange_slider`, `scale_focus_entered` |
+| List box: rows with a place and size each, the scroll easing, the rows in range, `visible_callback`, `focus_callback`, `update_callback` | `arrange_list`, `lb_step`, `lb_widget`, `list_set_focus`, `list_cursor_row` |
+| Scroll window: where its `space` goes so a widget shows | `scroll_window_target` |
+| Select box: the rows' sizes and places, the slide | `select_box_layout`, `select_box_more` |
+| The focus search: what can take the focus, the candidates with their navigate regions and clips, the first focus | `collect_focusable`, `focus_candidates`, `first_focus`, `condition_holds` |
+
+Not translated yet from that file: setting an index (`widget_set_index`), the classes' keys (`widget_key`), the scroll window's bars,
+the progress face and the picture edges, the per-picture step of all of them (`step_widgets`), `scroll_into_view`, and the table of
+members the classes register (`widget_class_member`, about 860 lines: what a script reaches as `select_box.index`, `list.setItemCount()`
+and the like).
+
+### Checked
+
+- Against the C++ port (`tools/compare/compare.sh`, `probe_classes.cpp` / `examples/class_dump.rs`): the select boxes' layout over three
+  steps (the layout, an index past the end, an index of 1) on every select box of four projects, the focusable widgets, the first
+  focus, every widget's visible condition, and the focus candidates with the focus nowhere and on each of the first three focusable
+  widgets, clipped and not: identical for 605 lines (338 candidate lists with widgets in them, 3 with a scroll window's second group).
+  A change of the select box's slide and one of a navigate region show in 96 lines.
+- By hand (`tests/classes.rs`, 10 tests, values worked out from the original's rules): the slider, the scale bar, the option menu
+  (opening, closing both ways, skipping a row that is insensitive), the list box (rows in range, the callbacks, the scroll easing, the
+  focus stepping over insensitive rows), the scroll window and the focus dropped when its widget leaves the page.
+
+The option menu, the bars and the list box are **not** compared with the C++ port yet: they need keys and frames driven the same way
+on both sides, which is the runtime's job. Their tests are only as good as the hand derivation.

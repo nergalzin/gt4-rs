@@ -34,7 +34,7 @@ lines for all of it was low, because the four scripts that still stop need the g
 
 | Part | Lines | What it is |
 |---|---|---|
-| `widget_classes.cpp` | 2,216 | The widget classes' own members: root window, select box, option menu, scale bar, slider, list box |
+| `widget_classes.cpp` | 2,216 (about 1,000 done) | The widget classes' own members: option menu, bars, list box, select box and the focus search are done; setting an index, keys, the scroll bars, the per-picture step and the table of members a script reaches are left |
 | `actors.cpp` | 930 | Actors (fade, move, blink), transitions, watchers |
 | `runtime.cpp` | 1,417 | The runtime: booting, events and keys, focus, the frame |
 | `game_natives.cpp`, `game.cpp` and what they need | 2,600 and more | `main::game`, `MGame`, `MSystem`, ...: the objects the four scripts that stop are waiting for |
