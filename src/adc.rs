@@ -1,7 +1,7 @@
 //! The menus' compiled scripts (`.adc`, "ADCH"): bytecode versions 5 (Gran Turismo 4) and 7 (the Online Public Beta and
 //! the games built on it, Spec II among them). See docs/ADC.md for the layout.
 
-use crate::{fmt_err, u32le, Result};
+use crate::{Result, fmt_err, u32le};
 use std::rc::Rc;
 
 /// The opcodes by number (version 5's 0 to 36 in the order the game's loader numbers them, then version 7's three).
@@ -49,12 +49,47 @@ pub mod op {
 }
 
 pub const NAMES: [&str; 40] = [
-    "ARRAY_PUSH", "ASSIGN", "ATTRIBUTE_DEFINE", "ATTRIBUTE_PUSH", "BINARY_ASSIGN_OPERATOR", "BINARY_OPERATOR", "CALL", "CLASS_DEFINE", "EVAL",
-    "FLOAT_CONST", "FUNCTION_DEFINE", "IMPORT", "INT_CONST", "JUMP", "JUMP_NOT_ZERO", "JUMP_ZERO", "LIST_ASSIGN", "LOCAL_DEFINE", "LOGICAL_AND",
-    "LOGICAL_OR", "METHOD_DEFINE", "MODULE_DEFINE", "NIL_CONST", "NOP", "POP", "PRINT", "REQUIRE", "SET_STATE", "STATIC_DEFINE", "STRING_CONST",
-    "STRING_PUSH", "THROW", "TRY_CATCH", "UNARY_ASSIGN_OPERATOR", "UNARY_OPERATOR", "UNDEF", "VARIABLE_PUSH",
+    "ARRAY_PUSH",
+    "ASSIGN",
+    "ATTRIBUTE_DEFINE",
+    "ATTRIBUTE_PUSH",
+    "BINARY_ASSIGN_OPERATOR",
+    "BINARY_OPERATOR",
+    "CALL",
+    "CLASS_DEFINE",
+    "EVAL",
+    "FLOAT_CONST",
+    "FUNCTION_DEFINE",
+    "IMPORT",
+    "INT_CONST",
+    "JUMP",
+    "JUMP_NOT_ZERO",
+    "JUMP_ZERO",
+    "LIST_ASSIGN",
+    "LOCAL_DEFINE",
+    "LOGICAL_AND",
+    "LOGICAL_OR",
+    "METHOD_DEFINE",
+    "MODULE_DEFINE",
+    "NIL_CONST",
+    "NOP",
+    "POP",
+    "PRINT",
+    "REQUIRE",
+    "SET_STATE",
+    "STATIC_DEFINE",
+    "STRING_CONST",
+    "STRING_PUSH",
+    "THROW",
+    "TRY_CATCH",
+    "UNARY_ASSIGN_OPERATOR",
+    "UNARY_OPERATOR",
+    "UNDEF",
+    "VARIABLE_PUSH",
     // version 7's own
-    "ATTRIBUTE_EVAL", "VARIABLE_EVAL", "SOURCE_FILE",
+    "ATTRIBUTE_EVAL",
+    "VARIABLE_EVAL",
+    "SOURCE_FILE",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -259,7 +294,13 @@ impl Code {
     pub fn disassemble(&self, indent: usize) -> String {
         use std::fmt::Write;
         let pad = "  ".repeat(indent);
-        let mut out = format!("{pad}; {}  ({})  variables {}, stack {}\n", self.source, self.parameters.join(", "), self.variables, self.stack);
+        let mut out = format!(
+            "{pad}; {}  ({})  variables {}, stack {}\n",
+            self.source,
+            self.parameters.join(", "),
+            self.variables,
+            self.stack
+        );
         for (n, i) in self.instructions.iter().enumerate() {
             let _ = write!(out, "{pad}{n:4}  {:5}  {:<22}", i.line, i.name());
             match &i.operand {

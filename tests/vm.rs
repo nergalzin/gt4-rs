@@ -3,10 +3,10 @@
 //
 // The script interpreter on blocks built here, then (when GT4RS_DISC names a disc) on the disc's own scripts.
 
-use gt4rs::adc::{op, Code, Instruction, Operand, Script};
+use gt4rs::adc::{Code, Instruction, Operand, Script, op};
 use gt4rs::disc::Disc;
 use gt4rs::float_text::{print_double, program_powers_of_ten};
-use gt4rs::vm::{set_stub_mode, Kind, Module, ScriptError, StubMode, Task, TaskState, Value as V, Vm};
+use gt4rs::vm::{Kind, Module, ScriptError, StubMode, Task, TaskState, Value as V, Vm, set_stub_mode};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -36,7 +36,13 @@ fn module(path: &[&str]) -> Instruction {
     ins(op::MODULE_DEFINE, Operand::Path(path.iter().map(|s| s.to_string()).collect()))
 }
 fn function(o: u8, name: &str, params: &[&str], variables: u32, body: Vec<Instruction>) -> Instruction {
-    let c = Code { source: "demo.ad".into(), parameters: params.iter().map(|s| s.to_string()).collect(), variables, stack: 8, instructions: body };
+    let c = Code {
+        source: "demo.ad".into(),
+        parameters: params.iter().map(|s| s.to_string()).collect(),
+        variables,
+        stack: 8,
+        instructions: body,
+    };
     ins(o, Operand::Body(name.to_string(), Rc::new(c)))
 }
 fn block(variables: u32, body: Vec<Instruction>) -> Rc<Code> {
@@ -78,8 +84,17 @@ fn vm_runs_a_block() {
             &["ax", "ay"],
             5,
             vec![
-                name(3, "x"), var(&["ax"], 0), n(op::EVAL), n(op::ASSIGN), n(op::POP),
-                name(4, "y"), var(&["ay"], 1), n(op::EVAL), n(op::ASSIGN), n(op::POP), w(op::SET_STATE, 1),
+                name(3, "x"),
+                var(&["ax"], 0),
+                n(op::EVAL),
+                n(op::ASSIGN),
+                n(op::POP),
+                name(4, "y"),
+                var(&["ay"], 1),
+                n(op::EVAL),
+                n(op::ASSIGN),
+                n(op::POP),
+                w(op::SET_STATE, 1),
             ],
         ),
         function(
@@ -87,45 +102,116 @@ fn vm_runs_a_block() {
             "sum",
             &[],
             3,
-            vec![name(1, "x"), n(op::EVAL), name(2, "y"), n(op::EVAL), t(op::BINARY_OPERATOR, "+"), n(op::POP), w(op::SET_STATE, 1)],
+            vec![
+                name(1, "x"),
+                n(op::EVAL),
+                name(2, "y"),
+                n(op::EVAL),
+                t(op::BINARY_OPERATOR, "+"),
+                n(op::POP),
+                w(op::SET_STATE, 1),
+            ],
         ),
         w(op::SET_STATE, 0),
     ];
-    let mut body = vec![module(&["demo"]), ins(op::CLASS_DEFINE, Operand::Class("Point".into(), vec!["Object".into()]))];
+    let mut body =
+        vec![module(&["demo"]), ins(op::CLASS_DEFINE, Operand::Class("Point".into(), vec!["Object".into()]))];
     body.extend(point);
     // A jump whose target is set once the place is reached.
     macro_rules! add {
         ($($i:expr),* $(,)?) => { body.extend(vec![$($i),*]) };
     }
     add![
-        function(op::FUNCTION_DEFINE, "twice", &["v"], 2, vec![var(&["v"], 0), n(op::EVAL), w(op::INT_CONST, 2), t(op::BINARY_OPERATOR, "*"), n(op::POP), w(op::SET_STATE, 1)]),
+        function(
+            op::FUNCTION_DEFINE,
+            "twice",
+            &["v"],
+            2,
+            vec![
+                var(&["v"], 0),
+                n(op::EVAL),
+                w(op::INT_CONST, 2),
+                t(op::BINARY_OPERATOR, "*"),
+                n(op::POP),
+                w(op::SET_STATE, 1)
+            ]
+        ),
         // static p = Point(3, 4)
-        t(op::STATIC_DEFINE, "p"), name(1, "p"), name(2, "Point"), n(op::EVAL), w(op::INT_CONST, 3), w(op::INT_CONST, 4), w(op::CALL, 2), n(op::EVAL),
-        n(op::ASSIGN), n(op::POP),
+        t(op::STATIC_DEFINE, "p"),
+        name(1, "p"),
+        name(2, "Point"),
+        n(op::EVAL),
+        w(op::INT_CONST, 3),
+        w(op::INT_CONST, 4),
+        w(op::CALL, 2),
+        n(op::EVAL),
+        n(op::ASSIGN),
+        n(op::POP),
         // static total = twice(p.sum()) + [10, 20, 30][1]
-        t(op::STATIC_DEFINE, "total"), name(3, "total"), name(4, "twice"), n(op::EVAL), name(1, "p"), n(op::EVAL), t(op::ATTRIBUTE_PUSH, "sum"), n(op::EVAL),
-        w(op::CALL, 0), n(op::EVAL), w(op::CALL, 1), n(op::EVAL), w(op::INT_CONST, 10), w(op::INT_CONST, 20), w(op::INT_CONST, 30), w(op::ARRAY_PUSH, 3),
-        w(op::INT_CONST, 1), t(op::BINARY_OPERATOR, "[]"), n(op::EVAL), t(op::BINARY_OPERATOR, "+"), n(op::ASSIGN), n(op::POP),
+        t(op::STATIC_DEFINE, "total"),
+        name(3, "total"),
+        name(4, "twice"),
+        n(op::EVAL),
+        name(1, "p"),
+        n(op::EVAL),
+        t(op::ATTRIBUTE_PUSH, "sum"),
+        n(op::EVAL),
+        w(op::CALL, 0),
+        n(op::EVAL),
+        w(op::CALL, 1),
+        n(op::EVAL),
+        w(op::INT_CONST, 10),
+        w(op::INT_CONST, 20),
+        w(op::INT_CONST, 30),
+        w(op::ARRAY_PUSH, 3),
+        w(op::INT_CONST, 1),
+        t(op::BINARY_OPERATOR, "[]"),
+        n(op::EVAL),
+        t(op::BINARY_OPERATOR, "+"),
+        n(op::ASSIGN),
+        n(op::POP),
         // static n = 0; for (i = 0; i < 5; i++) n += i
-        t(op::STATIC_DEFINE, "n"), name(5, "n"), w(op::INT_CONST, 0), n(op::ASSIGN), n(op::POP),
-        var(&["i"], 6), w(op::INT_CONST, 0), n(op::ASSIGN), n(op::POP),
+        t(op::STATIC_DEFINE, "n"),
+        name(5, "n"),
+        w(op::INT_CONST, 0),
+        n(op::ASSIGN),
+        n(op::POP),
+        var(&["i"], 6),
+        w(op::INT_CONST, 0),
+        n(op::ASSIGN),
+        n(op::POP),
     ];
     let lp = body.len();
     add![var(&["i"], 6), n(op::EVAL), w(op::INT_CONST, 5), t(op::BINARY_OPERATOR, "<")];
     body.push(w(op::JUMP_ZERO, 0));
     let out = body.len() - 1;
     add![
-        name(5, "n"), var(&["i"], 6), n(op::EVAL), t(op::BINARY_ASSIGN_OPERATOR, "+"), n(op::POP),
-        var(&["i"], 6), t(op::UNARY_ASSIGN_OPERATOR, "@++"), n(op::POP), w(op::JUMP, lp as u32),
+        name(5, "n"),
+        var(&["i"], 6),
+        n(op::EVAL),
+        t(op::BINARY_ASSIGN_OPERATOR, "+"),
+        n(op::POP),
+        var(&["i"], 6),
+        t(op::UNARY_ASSIGN_OPERATOR, "@++"),
+        n(op::POP),
+        w(op::JUMP, lp as u32),
     ];
     let here = body.len();
     set_word(&mut body[out], here);
     // static text = "a" + 1 + "b"
     add![
-        t(op::STATIC_DEFINE, "text"), name(7, "text"), t(op::STRING_CONST, "a"), w(op::INT_CONST, 1), t(op::STRING_CONST, "b"), w(op::STRING_PUSH, 3),
-        n(op::ASSIGN), n(op::POP),
+        t(op::STATIC_DEFINE, "text"),
+        name(7, "text"),
+        t(op::STRING_CONST, "a"),
+        w(op::INT_CONST, 1),
+        t(op::STRING_CONST, "b"),
+        w(op::STRING_PUSH, 3),
+        n(op::ASSIGN),
+        n(op::POP),
         // static both = 0 && missing()   (the call would fail: "missing" is not there)
-        t(op::STATIC_DEFINE, "both"), name(8, "both"), w(op::INT_CONST, 0),
+        t(op::STATIC_DEFINE, "both"),
+        name(8, "both"),
+        w(op::INT_CONST, 0),
     ];
     body.push(w(op::LOGICAL_AND, 0));
     let skip_and = body.len() - 1;
@@ -140,17 +226,51 @@ fn vm_runs_a_block() {
     let here = body.len();
     set_word(&mut body[skip_or], here);
     add![
-        n(op::ASSIGN), n(op::POP),
+        n(op::ASSIGN),
+        n(op::POP),
         // static list = []; list.push(5); list.push("x"); [first, second] = list
-        t(op::STATIC_DEFINE, "list"), name(11, "list"), w(op::ARRAY_PUSH, 0), n(op::ASSIGN), n(op::POP),
-        name(11, "list"), n(op::EVAL), t(op::ATTRIBUTE_PUSH, "push"), n(op::EVAL), w(op::INT_CONST, 5), w(op::CALL, 1), n(op::EVAL), n(op::POP),
-        name(11, "list"), n(op::EVAL), t(op::ATTRIBUTE_PUSH, "push"), n(op::EVAL), t(op::STRING_CONST, "x"), w(op::CALL, 1), n(op::EVAL), n(op::POP),
-        t(op::STATIC_DEFINE, "first"), t(op::STATIC_DEFINE, "second"),
-        name(12, "first"), name(13, "second"), name(11, "list"), n(op::EVAL), w(op::LIST_ASSIGN, 2), n(op::POP),
-        t(op::STRING_CONST, "done\n"), w(op::PRINT, 1), n(op::POP),
+        t(op::STATIC_DEFINE, "list"),
+        name(11, "list"),
+        w(op::ARRAY_PUSH, 0),
+        n(op::ASSIGN),
+        n(op::POP),
+        name(11, "list"),
+        n(op::EVAL),
+        t(op::ATTRIBUTE_PUSH, "push"),
+        n(op::EVAL),
+        w(op::INT_CONST, 5),
+        w(op::CALL, 1),
+        n(op::EVAL),
+        n(op::POP),
+        name(11, "list"),
+        n(op::EVAL),
+        t(op::ATTRIBUTE_PUSH, "push"),
+        n(op::EVAL),
+        t(op::STRING_CONST, "x"),
+        w(op::CALL, 1),
+        n(op::EVAL),
+        n(op::POP),
+        t(op::STATIC_DEFINE, "first"),
+        t(op::STATIC_DEFINE, "second"),
+        name(12, "first"),
+        name(13, "second"),
+        name(11, "list"),
+        n(op::EVAL),
+        w(op::LIST_ASSIGN, 2),
+        n(op::POP),
+        t(op::STRING_CONST, "done\n"),
+        w(op::PRINT, 1),
+        n(op::POP),
         // static half = 2.5 * 2
-        t(op::STATIC_DEFINE, "half"), name(0, "half"), num(2.5), w(op::INT_CONST, 2), t(op::BINARY_OPERATOR, "*"), n(op::ASSIGN), n(op::POP),
-        w(op::SET_STATE, 0), w(op::SET_STATE, 0),
+        t(op::STATIC_DEFINE, "half"),
+        name(0, "half"),
+        num(2.5),
+        w(op::INT_CONST, 2),
+        t(op::BINARY_OPERATOR, "*"),
+        n(op::ASSIGN),
+        n(op::POP),
+        w(op::SET_STATE, 0),
+        w(op::SET_STATE, 0),
     ];
 
     let mut vm = Vm::new(None);
@@ -209,7 +329,11 @@ fn vm_operators_and_builtins() {
 
     assert_eq!(calls(&mut vm, &V::string("r_tsukuba"), "substr", &[i(0), i(2)]).as_string(), "r_");
     assert_eq!(int(&calls(&mut vm, &V::string("1abc"), "at", &[i(0)])), 49);
-    assert_eq!(calls(&mut vm, &V::string("%d laps, %s, %.1f"), "format", &[i(3), V::string("wet"), V::number(2.25)]).as_string(), "3 laps, wet, 2.2");
+    assert_eq!(
+        calls(&mut vm, &V::string("%d laps, %s, %.1f"), "format", &[i(3), V::string("wet"), V::number(2.25)])
+            .as_string(),
+        "3 laps, wet, 2.2"
+    );
     // The program's own conversion: a whole number with a point before its last digits.
     assert_eq!(calls(&mut vm, &V::string("%.1t%%"), "format", &[i(123)]).as_string(), "12.3%");
     assert_eq!(calls(&mut vm, &V::string("%.2t"), "format", &[i(-5)]).as_string(), "-0.05");
@@ -359,27 +483,71 @@ fn vm_tasks_wait_and_go_on() {
             4,
             vec![
                 t(op::STATIC_DEFINE, "step"),
-                function(op::FUNCTION_DEFINE, "inner", &[], 2, vec![name(1, "pause"), n(op::EVAL), w(op::CALL, 0), n(op::POP), w(op::INT_CONST, 10), n(op::POP), w(op::SET_STATE, 1)]),
+                function(
+                    op::FUNCTION_DEFINE,
+                    "inner",
+                    &[],
+                    2,
+                    vec![
+                        name(1, "pause"),
+                        n(op::EVAL),
+                        w(op::CALL, 0),
+                        n(op::POP),
+                        w(op::INT_CONST, 10),
+                        n(op::POP),
+                        w(op::SET_STATE, 1),
+                    ],
+                ),
                 function(
                     op::FUNCTION_DEFINE,
                     "outer",
                     &[],
                     4,
                     vec![
-                        name(1, "step"), w(op::INT_CONST, 1), n(op::ASSIGN), n(op::POP),
-                        name(2, "pause"), n(op::EVAL), w(op::CALL, 0), n(op::POP),
-                        name(1, "step"), w(op::INT_CONST, 2), n(op::ASSIGN), n(op::POP),
-                        name(3, "inner"), n(op::EVAL), w(op::CALL, 0), n(op::EVAL), w(op::INT_CONST, 1), t(op::BINARY_OPERATOR, "+"), n(op::POP),
+                        name(1, "step"),
+                        w(op::INT_CONST, 1),
+                        n(op::ASSIGN),
+                        n(op::POP),
+                        name(2, "pause"),
+                        n(op::EVAL),
+                        w(op::CALL, 0),
+                        n(op::POP),
+                        name(1, "step"),
+                        w(op::INT_CONST, 2),
+                        n(op::ASSIGN),
+                        n(op::POP),
+                        name(3, "inner"),
+                        n(op::EVAL),
+                        w(op::CALL, 0),
+                        n(op::EVAL),
+                        w(op::INT_CONST, 1),
+                        t(op::BINARY_OPERATOR, "+"),
+                        n(op::POP),
                         w(op::SET_STATE, 1),
                     ],
                 ),
-                function(op::FUNCTION_DEFINE, "init", &["page"], 2, vec![w(op::INT_CONST, 3), n(op::POP), w(op::SET_STATE, 1)]),
+                function(
+                    op::FUNCTION_DEFINE,
+                    "init",
+                    &["page"],
+                    2,
+                    vec![w(op::INT_CONST, 3), n(op::POP), w(op::SET_STATE, 1)],
+                ),
                 function(
                     op::FUNCTION_DEFINE,
                     "opener",
                     &[],
                     2,
-                    vec![name(1, "open"), n(op::EVAL), w(op::CALL, 0), n(op::EVAL), w(op::INT_CONST, 1), t(op::BINARY_OPERATOR, "+"), n(op::POP), w(op::SET_STATE, 1)],
+                    vec![
+                        name(1, "open"),
+                        n(op::EVAL),
+                        w(op::CALL, 0),
+                        n(op::EVAL),
+                        w(op::INT_CONST, 1),
+                        t(op::BINARY_OPERATOR, "+"),
+                        n(op::POP),
+                        w(op::SET_STATE, 1),
+                    ],
                 ),
             ],
         ),
@@ -444,15 +612,39 @@ fn vm_variables_passed_as_themselves() {
         block(
             2,
             vec![
-                function(op::FUNCTION_DEFINE, "set", &["out"], 2, vec![var(&["out"], 0), n(op::EVAL), w(op::INT_CONST, 7), n(op::ASSIGN), n(op::POP), w(op::SET_STATE, 1)]),
+                function(
+                    op::FUNCTION_DEFINE,
+                    "set",
+                    &["out"],
+                    2,
+                    vec![
+                        var(&["out"], 0),
+                        n(op::EVAL),
+                        w(op::INT_CONST, 7),
+                        n(op::ASSIGN),
+                        n(op::POP),
+                        w(op::SET_STATE, 1),
+                    ],
+                ),
                 function(
                     op::FUNCTION_DEFINE,
                     "relay",
                     &["out"],
                     4,
                     vec![
-                        name(2, "set"), n(op::EVAL), var(&["out"], 0), n(op::EVAL), w(op::CALL, 1), n(op::POP),
-                        name(3, "show"), n(op::EVAL), var(&["out"], 0), n(op::EVAL), w(op::CALL, 1), n(op::POP), w(op::SET_STATE, 1),
+                        name(2, "set"),
+                        n(op::EVAL),
+                        var(&["out"], 0),
+                        n(op::EVAL),
+                        w(op::CALL, 1),
+                        n(op::POP),
+                        name(3, "show"),
+                        n(op::EVAL),
+                        var(&["out"], 0),
+                        n(op::EVAL),
+                        w(op::CALL, 1),
+                        n(op::POP),
+                        w(op::SET_STATE, 1),
                     ],
                 ),
                 function(
@@ -461,10 +653,26 @@ fn vm_variables_passed_as_themselves() {
                     &[],
                     4,
                     vec![
-                        var(&["result"], 1), w(op::INT_CONST, 1), n(op::ASSIGN), n(op::POP),
-                        name(2, "relay"), n(op::EVAL), var(&["result"], 1), w(op::CALL, 1), n(op::POP),
-                        var(&["other"], 3), var(&["result"], 1), n(op::EVAL), w(op::INT_CONST, 1), t(op::BINARY_OPERATOR, "+"), n(op::ASSIGN), n(op::POP),
-                        var(&["other"], 3), n(op::EVAL), n(op::POP), w(op::SET_STATE, 1),
+                        var(&["result"], 1),
+                        w(op::INT_CONST, 1),
+                        n(op::ASSIGN),
+                        n(op::POP),
+                        name(2, "relay"),
+                        n(op::EVAL),
+                        var(&["result"], 1),
+                        w(op::CALL, 1),
+                        n(op::POP),
+                        var(&["other"], 3),
+                        var(&["result"], 1),
+                        n(op::EVAL),
+                        w(op::INT_CONST, 1),
+                        t(op::BINARY_OPERATOR, "+"),
+                        n(op::ASSIGN),
+                        n(op::POP),
+                        var(&["other"], 3),
+                        n(op::EVAL),
+                        n(op::POP),
+                        w(op::SET_STATE, 1),
                     ],
                 ),
             ],

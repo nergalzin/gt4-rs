@@ -1,7 +1,7 @@
 //! GT4.VOL: the file index the game reads (docs/FORMATS.md "Volumes"), and the files' stored form.
 
 use crate::iso::{Iso, SECTOR};
-use crate::{fmt_err, u16le, u32le, Result};
+use crate::{Result, fmt_err, u16le, u32le};
 use flate2::read::DeflateDecoder;
 use std::collections::HashMap;
 use std::io::Read;
@@ -112,8 +112,15 @@ impl Volume {
             let items = i16::from_le_bytes([p[2], p[3]]) as usize;
             for e in 0..items / 2 {
                 let rec = PAGE - 8 * (e + 1);
-                let (ko, ks, vo, vs) = (u16le(&p, rec)? as usize, u16le(&p, rec + 2)? as usize, u16le(&p, rec + 4)? as usize, u16le(&p, rec + 6)? as usize);
-                let (Some(key), Some(val)) = (p.get(ko..ko + ks), p.get(vo..vo + vs)) else { return fmt_err("GT4.VOL: an entry runs outside its page") };
+                let (ko, ks, vo, vs) = (
+                    u16le(&p, rec)? as usize,
+                    u16le(&p, rec + 2)? as usize,
+                    u16le(&p, rec + 4)? as usize,
+                    u16le(&p, rec + 6)? as usize,
+                );
+                let (Some(key), Some(val)) = (p.get(ko..ko + ks), p.get(vo..vo + vs)) else {
+                    return fmt_err("GT4.VOL: an entry runs outside its page");
+                };
                 if key.len() < 4 || val.is_empty() {
                     return fmt_err("GT4.VOL: an entry is too short");
                 }
@@ -167,7 +174,13 @@ impl Volume {
         for r in raws.iter().filter(|r| r.kind != 0) {
             let dir = path_of(r.parent);
             let path = if dir.is_empty() { r.name.clone() } else { format!("{dir}/{}", r.name) };
-            files.push(VolFile { path, offset: base + data_start + r.page as u64 * SECTOR_VOL, stored: r.stored, size: r.size, packed: r.kind == 2 });
+            files.push(VolFile {
+                path,
+                offset: base + data_start + r.page as u64 * SECTOR_VOL,
+                stored: r.stored,
+                size: r.size,
+                packed: r.kind == 2,
+            });
         }
         Ok(Some(Volume { name: name.to_string(), base, index_size, files }))
     }

@@ -3,7 +3,7 @@
 use crate::elf::Image;
 use crate::iso::Iso;
 use crate::vol::{VolFile, Volume};
-use crate::{fmt_err, Result};
+use crate::{Result, fmt_err};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -101,14 +101,17 @@ impl Disc {
     }
 
     pub fn read(&self, path: &str) -> Result<Vec<u8>> {
-        let &(v, f) = self.by_path.get(path).ok_or_else(|| crate::Error::Format(format!("no file {path} on the disc")))?;
+        let &(v, f) =
+            self.by_path.get(path).ok_or_else(|| crate::Error::Format(format!("no file {path} on the disc")))?;
         self.volumes[v].read(&self.iso, &self.volumes[v].files[f])
     }
 
     /// The game program. Discs built on the Online Public Beta have no CORE.GT4: the boot ELF is the program.
     pub fn program(&self) -> Result<Image> {
         if self.iso.find("CORE.GT4")?.is_some() {
-            return fmt_err("this disc keeps its program packed in CORE.GT4, which this does not read yet (Spec II does not)");
+            return fmt_err(
+                "this disc keeps its program packed in CORE.GT4, which this does not read yet (Spec II does not)",
+            );
         }
         match self.iso.find(&self.info.serial)? {
             Some(e) => Image::from_elf(&self.iso.read_file(&e)?),

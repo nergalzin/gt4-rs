@@ -69,10 +69,10 @@ pub fn from_double(v: f64, r: Round, mut f: Option<&mut Flags>) -> u32 {
     }
     if de == 0 {
         // zero, or a double denormal: far below the smallest PS2 normal
-        if (b << 1) != 0 {
-            if let Some(f) = f.as_mut() {
-                f.underflow = true;
-            }
+        if (b << 1) != 0
+            && let Some(f) = f.as_mut()
+        {
+            f.underflow = true;
         }
         return sign;
     }
@@ -411,10 +411,10 @@ pub fn sqrt(a: u32, f: Option<&mut Flags>) -> u32 {
     if e == 0 {
         return 0;
     }
-    if (a & 0x8000_0000) != 0 {
-        if let Some(f) = f {
-            f.invalid = true;
-        }
+    if (a & 0x8000_0000) != 0
+        && let Some(f) = f
+    {
+        f.invalid = true;
     }
     ((e + 127) >> 1) << 23 | (root((a & 0x7F_FFFF) | 0x80_0000, (e & 1) == 0) & 0x7F_FFFF)
 }
@@ -460,7 +460,13 @@ pub fn abs(a: u32) -> u32 {
 /// -1 / 0 / 1; +0 == -0 and denormals compare as zero.
 pub fn compare(a: u32, b: u32) -> i32 {
     let (x, y) = (to_double(a), to_double(b));
-    if x < y { -1 } else if x > y { 1 } else { 0 }
+    if x < y {
+        -1
+    } else if x > y {
+        1
+    } else {
+        0
+    }
 }
 
 pub fn max(a: u32, b: u32) -> u32 {
@@ -821,7 +827,14 @@ mod tests {
             assert_eq!(fast::to_int(a), to_int(a), "to_int {a:08x}");
             let i = rng.next() as i32;
             assert_eq!(fast::from_int(i), from_int(i, Round::Chop), "from_int {i}");
-            assert_eq!(compare(a, b), match fast::key(a).cmp(&fast::key(b)) { std::cmp::Ordering::Less => -1, std::cmp::Ordering::Equal => 0, _ => 1 });
+            assert_eq!(
+                compare(a, b),
+                match fast::key(a).cmp(&fast::key(b)) {
+                    std::cmp::Ordering::Less => -1,
+                    std::cmp::Ordering::Equal => 0,
+                    _ => 1,
+                }
+            );
         }
     }
 
@@ -838,7 +851,10 @@ mod tests {
             let p48 = (((a & 0x7F_FFFF) | 0x80_0000) as u64) * (((b & 0x7F_FFFF) | 0x80_0000) as u64);
             let below = p48 & ((1u64 << (23 + (p48 >> 47))) - 1);
             let r = mul(a, b, None);
-            assert!(r == pm || (r == pm.wrapping_sub(1) && below < 65536 && (pm & 0x7FFF_FFFF) > 0x80_0000), "mul {a:08x} {b:08x}: {r:08x} against {pm:08x}");
+            assert!(
+                r == pm || (r == pm.wrapping_sub(1) && below < 65536 && (pm & 0x7FFF_FFFF) > 0x80_0000),
+                "mul {a:08x} {b:08x}: {r:08x} against {pm:08x}"
+            );
         }
     }
 

@@ -13,7 +13,7 @@
 //!   }
 //! ```
 
-use crate::{fmt_err, Result};
+use crate::{Result, fmt_err};
 
 const MAX_DEPTH: u32 = 64;
 const MAX_ITEMS: usize = 1 << 20;
@@ -244,7 +244,8 @@ fn add_visible_condition(w: &mut Widget) {
     if w.find("visible_condition").is_some() || w.find("visible_compare").is_some() {
         return;
     }
-    const BITS: [(&str, i32); 4] = [("cond_active", 1), ("cond_focus", 2), ("cond_prelight", 4), ("cond_insensitive", 8)];
+    const BITS: [(&str, i32); 4] =
+        [("cond_active", 1), ("cond_focus", 2), ("cond_prelight", 4), ("cond_insensitive", 8)];
     let (mut condition, mut compare) = (0, 0);
     for (name, bit) in BITS {
         let Some(p) = w.find(name) else { continue };
@@ -377,10 +378,10 @@ fn set_digit(w: &mut Widget, name: &str, value: i32) {
 }
 
 fn face_like(w: &Widget) -> bool {
-    if let Some(f) = w.find("is_face") {
-        if let Some(v) = f.values.first() {
-            return strtol(v) != 0;
-        }
+    if let Some(f) = w.find("is_face")
+        && let Some(v) = f.values.first()
+    {
+        return strtol(v) != 0;
     }
     w.ty.ends_with("Face")
 }
@@ -402,7 +403,8 @@ fn beta_packing(w: &mut Widget, packed: bool) {
             set_digit(w, "pack_beta", 1);
         }
         for axis in ["x", "y"] {
-            let (ty, expand, fill) = (format!("pack_type_{axis}"), format!("pack_expand_{axis}"), format!("pack_fill_{axis}"));
+            let (ty, expand, fill) =
+                (format!("pack_type_{axis}"), format!("pack_expand_{axis}"), format!("pack_fill_{axis}"));
             if !w.has(&ty) || w.has(&expand) {
                 continue;
             }
@@ -426,13 +428,18 @@ fn beta_packing(w: &mut Widget, packed: bool) {
                 p.name = "pack_allocate_y".into();
             }
         }
-        for (beta, ours) in [("inner_pad_left", "pad_left"), ("inner_pad_right", "pad_right"), ("inner_pad_top", "pad_top"), ("inner_pad_bottom", "pad_bottom")] {
-            if let Some(p) = w.find(beta) {
-                if !w.has(ours) {
-                    let mut q = p.clone();
-                    q.name = ours.into();
-                    w.properties.push(q);
-                }
+        for (beta, ours) in [
+            ("inner_pad_left", "pad_left"),
+            ("inner_pad_right", "pad_right"),
+            ("inner_pad_top", "pad_top"),
+            ("inner_pad_bottom", "pad_bottom"),
+        ] {
+            if let Some(p) = w.find(beta)
+                && !w.has(ours)
+            {
+                let mut q = p.clone();
+                q.name = ours.into();
+                w.properties.push(q);
             }
         }
     }
@@ -493,7 +500,12 @@ impl Widget {
         if p.values.len() < 4 {
             return None;
         }
-        Some(Rect { x: strtof(&p.values[0]), y: strtof(&p.values[1]), w: strtof(&p.values[2]), h: strtof(&p.values[3]) })
+        Some(Rect {
+            x: strtof(&p.values[0]),
+            y: strtof(&p.values[1]),
+            w: strtof(&p.values[2]),
+            h: strtof(&p.values[3]),
+        })
     }
 
     /// An RGBA value.
@@ -581,7 +593,12 @@ mod tests {
     #[test]
     fn layout_parses() {
         let project = parse_layout(TEXT).unwrap();
-        assert!(project.ty == "Project" && project.name() == "DemoProject" && project.children().len() == 1 && project.count() == 6);
+        assert!(
+            project.ty == "Project"
+                && project.name() == "DemoProject"
+                && project.children().len() == 1
+                && project.count() == 6
+        );
         let root = &project.children()[0];
         assert!(root.ty == "RootWindow" && root.number("has_script", 0.0) == 1.0 && root.children().len() == 3);
         let colors = root.children()[0].colors("color");
@@ -589,12 +606,23 @@ mod tests {
         let title = root.child("Title").unwrap();
         assert!(title.rect("geometry").unwrap().y == 8.5 && title.rect("geometry").unwrap().h == 56.0);
         let label = project.child("TopRoot/Title/label").unwrap();
-        assert!(label.ty == "TextFace" && label.text("text", "") == "Say \"hi\" {now}" && label.number("align", 0.0) == 7.0);
+        assert!(
+            label.ty == "TextFace" && label.text("text", "") == "Say \"hi\" {now}" && label.number("align", 0.0) == 7.0
+        );
         assert!(label.color("text_color").unwrap().r == 154 && label.text("font", "") == "tr_30");
-        assert!(std::ptr::eq(project.child("TopRoot::Title::label").unwrap(), label) && project.child("TopRoot/None").is_none() && !label.has("geometry"));
+        assert!(
+            std::ptr::eq(project.child("TopRoot::Title::label").unwrap(), label)
+                && project.child("TopRoot/None").is_none()
+                && !label.has("geometry")
+        );
         let car = root.child("car").unwrap();
-        assert!(car.find("camera_trans").unwrap().items.len() == 3 && car.find("camera_trans").unwrap().items[1].values[0] == "1.5");
-        assert!(car.find("model_rotate").unwrap().ty == "vector3" && car.find("model_rotate").unwrap().values.len() == 3);
+        assert!(
+            car.find("camera_trans").unwrap().items.len() == 3
+                && car.find("camera_trans").unwrap().items[1].values[0] == "1.5"
+        );
+        assert!(
+            car.find("model_rotate").unwrap().ty == "vector3" && car.find("model_rotate").unwrap().values.len() == 3
+        );
     }
 
     #[test]

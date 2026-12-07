@@ -1,6 +1,6 @@
 //! ISO 9660 with 2048-byte sectors: the primary volume descriptor, directories, files by path.
 
-use crate::{fmt_err, u32le, Result};
+use crate::{Result, fmt_err, u32le};
 use std::fs::File;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
@@ -27,7 +27,8 @@ impl Iso {
         let file = File::open(path)?;
         let len = file.metadata()?.len();
         let mut pvd = [0u8; 2048];
-        file.read_exact_at(&mut pvd, 16 * SECTOR).map_err(|_| crate::Error::Format("not a disc image: too small".into()))?;
+        file.read_exact_at(&mut pvd, 16 * SECTOR)
+            .map_err(|_| crate::Error::Format("not a disc image: too small".into()))?;
         if &pvd[1..6] != b"CD001" || pvd[0] != 1 {
             return fmt_err("not a disc image: no ISO 9660 primary volume descriptor");
         }

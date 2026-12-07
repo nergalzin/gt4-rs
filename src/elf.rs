@@ -1,6 +1,6 @@
 //! The boot ELF, which on the Online Public Beta's disc (and so Spec II's) is the game program itself.
 
-use crate::{fmt_err, u16le, u32le, Result};
+use crate::{Result, fmt_err, u16le, u32le};
 
 /// The loaded segments laid out as one image from the lowest load address, the gaps zero.
 pub struct Image {
@@ -23,7 +23,8 @@ impl Image {
             if u32le(elf, at)? != 1 {
                 continue; // PT_LOAD only
             }
-            let (offset, vaddr, filesz) = (u32le(elf, at + 4)? as usize, u32le(elf, at + 8)?, u32le(elf, at + 16)? as usize);
+            let (offset, vaddr, filesz) =
+                (u32le(elf, at + 4)? as usize, u32le(elf, at + 8)?, u32le(elf, at + 16)? as usize);
             if filesz == 0 {
                 continue;
             }

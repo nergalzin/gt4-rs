@@ -10,7 +10,7 @@
 //! (`menu::MSound`, the widgets) are added as native modules; names nothing provides can stand in as recording stubs
 //! (`stub_natives`), which is how the functions a script needs are listed.
 
-use crate::adc::{op, Code, Operand, Script};
+use crate::adc::{Code, Operand, Script, op};
 use crate::ee_float as ee;
 use crate::float_text::print_double;
 use std::any::Any;
@@ -93,6 +93,10 @@ pub type Args<'a> = &'a [Value];
 pub type NativeFunction = Rc<dyn Fn(&mut Vm, &Value, Args) -> R<Value>>;
 pub type Construct = Rc<dyn Fn(&mut Vm, Args) -> R<Value>>;
 pub type AfterCall = Box<dyn FnOnce(&mut Vm, &Value) -> R<Value>>;
+/// What a native runs when the wait it asked for is over.
+pub type AfterWait = Box<dyn FnOnce(&mut Vm) -> R<()>>;
+pub type WaitUntil = Box<dyn FnMut() -> bool>;
+pub type StubAllowed = Rc<dyn Fn(&str) -> bool>;
 
 #[derive(Clone, Default)]
 pub enum Value {
@@ -232,7 +236,9 @@ impl Value {
             (Value::Nil, Value::Nil) => true,
             (Value::Str(a), Value::Str(b)) => Rc::ptr_eq(a, b),
             (Value::Array(a), Value::Array(b)) => Rc::ptr_eq(a, b),
-            (Value::Object(a), Value::Object(b)) | (Value::Module(a), Value::Module(b)) => std::ptr::addr_eq(Rc::as_ptr(a), Rc::as_ptr(b)),
+            (Value::Object(a), Value::Object(b)) | (Value::Module(a), Value::Module(b)) => {
+                std::ptr::addr_eq(Rc::as_ptr(a), Rc::as_ptr(b))
+            }
             (Value::Function(a), Value::Function(b)) => Rc::ptr_eq(a, b),
             (Value::Reference(a), Value::Reference(b)) => std::ptr::addr_eq(Rc::as_ptr(a), Rc::as_ptr(b)),
             _ => false,
@@ -389,10 +395,10 @@ fn strtol10(s: &str) -> i64 {
 /// other value's 0.
 pub fn value_int(v: &Value) -> i32 {
     match v {
-        Value::Int(i) => *i, // hInt 0x2FE260
+        Value::Int(i) => *i,                              // hInt 0x2FE260
         Value::Float(f) => ee::fast::to_int(f.to_bits()), // hFloat 0x2F9340: cvt.w.s
-        Value::Str(s) => strtol10(s) as i32, // hString 0x314A40
-        _ => 0, // hObject 0x30B3F8
+        Value::Str(s) => strtol10(s) as i32,              // hString 0x314A40
+        _ => 0,                                           // hObject 0x30B3F8
     }
 }
 
@@ -401,7 +407,7 @@ pub fn value_float(v: &Value) -> f32 {
         Value::Int(i) => f32::from_bits(ee::fast::from_int(*i)), // hInt 0x2FE268: cvt.s.w
         Value::Float(f) => *f,
         Value::Str(s) => decimal_float(s), // hString 0x314A88: atof, to a float
-        _ => 0.0, // hObject 0x30B400
+        _ => 0.0,                          // hObject 0x30B400
     }
 }
 
@@ -619,7 +625,8 @@ impl Module {
     }
 
     pub fn define(&self, name: &str, v: Value) -> Rc<Variable> {
-        let cell = self.members.borrow_mut().entry(name.to_string()).or_insert_with(|| Variable::new(Value::Nil)).clone();
+        let cell =
+            self.members.borrow_mut().entry(name.to_string()).or_insert_with(|| Variable::new(Value::Nil)).clone();
         cell.set_value(v);
         cell
     }
@@ -680,7 +687,8 @@ impl Heap for Module {
         }
         // (Named from its module: "menu::MGame::setLoadingMode"; a name of the root's, alone.)
         if (self.stubbed.get() || vm.stub_natives) && !vm.probing() {
-            let prefix = if std::ptr::eq(self, Rc::as_ptr(vm.root())) { String::new() } else { format!("{}::", self.path()) };
+            let prefix =
+                if std::ptr::eq(self, Rc::as_ptr(vm.root())) { String::new() } else { format!("{}::", self.path()) };
             let stub = vm.make_stub(&format!("{prefix}{n}"))?;
             return Ok(Some(self.define(n, stub)));
         }
@@ -697,10 +705,10 @@ impl Heap for Module {
             return construct(vm, args);
         }
         let this = self.make_object();
-        if let Some(init) = self.find("__init__") {
-            if let Some(f) = init.get_value().as_function() {
-                vm.invoke(&f, &this, args)?;
-            }
+        if let Some(init) = self.find("__init__")
+            && let Some(f) = init.get_value().as_function()
+        {
+            vm.invoke(&f, &this, args)?;
         }
         Ok(this)
     }
@@ -736,13 +744,13 @@ impl Heap for Instance {
             return Ok(Some(c.clone()));
         }
         let Some(cell) = self.cls.find(n) else { return Ok(None) };
-        if let Some(f) = cell.get_value().as_function() {
-            if f.method {
-                // a method, bound to this object
-                let mut bound = (*f).clone();
-                bound.self_ = this.clone();
-                return Ok(Some(Variable::new(Value::Function(Rc::new(bound)))));
-            }
+        if let Some(f) = cell.get_value().as_function()
+            && f.method
+        {
+            // a method, bound to this object
+            let mut bound = (*f).clone();
+            bound.self_ = this.clone();
+            return Ok(Some(Variable::new(Value::Function(Rc::new(bound)))));
         }
         Ok(Some(cell))
     }
@@ -818,7 +826,11 @@ impl Heap for Stub {
         let cell = match existing {
             Some(c) => c,
             None => {
-                let v = if self.path.len() > MAX_STUB_PATH { Value::Nil } else { vm.make_stub(&format!("{}()", self.path))? };
+                let v = if self.path.len() > MAX_STUB_PATH {
+                    Value::Nil
+                } else {
+                    vm.make_stub(&format!("{}()", self.path))?
+                };
                 let cell = Variable::new(v);
                 self.members.borrow_mut().insert("()".to_string(), cell.clone());
                 cell
@@ -916,7 +928,19 @@ fn c_format_int(spec: &str, conv: char, v: i32) -> String {
         return out;
     }
     let (mut sign, mut digits) = match conv {
-        'd' | 'i' => (if v < 0 { "-" } else if s.plus { "+" } else if s.space { " " } else { "" }.to_string(), v.unsigned_abs().to_string()),
+        'd' | 'i' => (
+            if v < 0 {
+                "-"
+            } else if s.plus {
+                "+"
+            } else if s.space {
+                " "
+            } else {
+                ""
+            }
+            .to_string(),
+            v.unsigned_abs().to_string(),
+        ),
         'u' => (String::new(), (v as u32).to_string()),
         'x' => (String::new(), format!("{:x}", v as u32)),
         _ => (String::new(), format!("{:X}", v as u32)),
@@ -990,7 +1014,9 @@ fn format_text(f: &str, args: Args) -> String {
             out.extend(print_double(&spec, c, ee::F::raw(v.as_float().to_bits()).value()).bytes());
             next += 1;
         } else if c == 't' {
-            let places = spec.find('.').map_or(0usize, |d| spec[d + 1..].bytes().take_while(u8::is_ascii_digit).fold(0usize, |a, b| a * 10 + (b - b'0') as usize));
+            let places = spec.find('.').map_or(0usize, |d| {
+                spec[d + 1..].bytes().take_while(u8::is_ascii_digit).fold(0usize, |a, b| a * 10 + (b - b'0') as usize)
+            });
             let n: i64 = match &v {
                 Value::Float(x) => *x as i64,
                 Value::Int(x) => *x as i64,
@@ -1090,13 +1116,13 @@ fn string_method(this: &Value, name: &str) -> Option<Rc<dyn Reference>> {
             let t = s.as_string().as_bytes();
             let mut out: Vec<u8> = Vec::new();
             let mut at = 0usize;
-            loop {
-                let Some(open) = find_bytes(t, b"{", at) else { break };
+            while let Some(open) = find_bytes(t, b"{", at) {
                 let Some(close) = find_bytes(t, b"}", open) else { break };
                 let n = &t[open + 1..close];
                 let digits = !n.is_empty() && n.iter().all(u8::is_ascii_digit);
                 out.extend_from_slice(&t[at..open]);
-                let index = if digits { std::str::from_utf8(n).ok().and_then(|x| x.parse::<usize>().ok()) } else { None };
+                let index =
+                    if digits { std::str::from_utf8(n).ok().and_then(|x| x.parse::<usize>().ok()) } else { None };
                 match index.filter(|&k| k < a.len()) {
                     Some(k) => out.extend(a[k].to_text().bytes()),
                     None => out.extend_from_slice(&t[open..=close]),
@@ -1218,7 +1244,9 @@ fn module_method(this: &Value, name: &str) -> Option<Rc<dyn Reference>> {
     }
     match name {
         "name" => Some(Variable::new(Value::string(module(this).name.clone()))),
-        "defined" => Some(method("defined", this, |_, m, a| Ok(Value::Int((!a.is_empty() && module(m).find(&a[0].to_text()).is_some()) as i32)))),
+        "defined" => Some(method("defined", this, |_, m, a| {
+            Ok(Value::Int((!a.is_empty() && module(m).find(&a[0].to_text()).is_some()) as i32))
+        })),
         // a name and its value
         "defineStatic" => Some(method("defineStatic", this, |_, m, a| {
             if !a.is_empty() {
@@ -1234,7 +1262,10 @@ fn module_method(this: &Value, name: &str) -> Option<Rc<dyn Reference>> {
         })),
         "clearStatic" => Some(method("clearStatic", this, |_, m, _| {
             // Its values go; its functions and modules stay.
-            module(m).members.borrow_mut().retain(|_, cell| matches!(cell.get_value().kind(), Kind::Function | Kind::Module));
+            module(m)
+                .members
+                .borrow_mut()
+                .retain(|_, cell| matches!(cell.get_value().kind(), Kind::Function | Kind::Module));
             Ok(Value::Nil)
         })),
         // a script of the module's own folder, run in the module
@@ -1271,8 +1302,8 @@ struct Chained {
 /// for. (The original reaches these through its `current_` task.)
 pub struct Ctl {
     can_wait: bool,
-    until: Option<Box<dyn FnMut() -> bool>>,
-    after_wait: Option<Box<dyn FnOnce(&mut Vm) -> R<()>>>,
+    until: Option<WaitUntil>,
+    after_wait: Option<AfterWait>,
     chained: Option<Chained>,
 }
 
@@ -1286,6 +1317,8 @@ pub struct Task {
     /// Why it Failed.
     pub error: String,
     ctl: Rc<RefCell<Ctl>>,
+    // Boxed: a frame is moved in and out of the task at each call, and it is large.
+    #[allow(clippy::vec_box)]
     frames: Vec<Box<Frame>>,
     /// The last value popped: what a function returns.
     reg: Value,
@@ -1443,7 +1476,7 @@ pub struct Vm {
     /// What was asked of stubs: "menu::MSound()" -> times. "load <file>" and "require <name>": files and modules not there.
     pub stub_uses: BTreeMap<String, u32>,
     /// Under StubMode::Fail: the stand-ins that may still be reached, by the name stub_uses counts them by.
-    pub stub_allowed: Option<Rc<dyn Fn(&str) -> bool>>,
+    pub stub_allowed: Option<StubAllowed>,
     /// PRINT's lines.
     pub output: Vec<String>,
     /// Run so far.
@@ -1614,7 +1647,9 @@ impl Vm {
             if part.is_empty() {
                 continue;
             }
-            if matches!(&v, Value::Module(h) if std::ptr::addr_eq(Rc::as_ptr(h), Rc::as_ptr(&self.root))) && part == self.root.name {
+            if matches!(&v, Value::Module(h) if std::ptr::addr_eq(Rc::as_ptr(h), Rc::as_ptr(&self.root)))
+                && part == self.root.name
+            {
                 continue;
             }
             if is_stub(&v) {
@@ -1664,12 +1699,12 @@ impl Vm {
             let c = t.ctl.borrow_mut().chained.take();
             let Some(c) = c else { return Ok(None) };
             let callee = deref(self, c.callee)?;
-            if let Some(f) = callee.as_function() {
-                if f.native.is_none() {
-                    let mut fr = self.push_frame(t, &f, &f.self_.clone(), &c.args)?;
-                    fr.after = c.after;
-                    return Ok(Some(fr));
-                }
+            if let Some(f) = callee.as_function()
+                && f.native.is_none()
+            {
+                let mut fr = self.push_frame(t, &f, &f.self_.clone(), &c.args)?;
+                fr.after = c.after;
+                return Ok(Some(fr));
             }
             let mut r = match callee.heap() {
                 Some(h) if h.callable() => {
@@ -1752,11 +1787,11 @@ impl Vm {
                 v = after(self, &v)?;
             }
             // What `after` chained runs in the frame's place; its value is the one passed on.
-            if t.has_chained() {
-                if let Some(fr) = self.push_chained(t, &mut v)? {
-                    t.frames.push(fr);
-                    continue;
-                }
+            if t.has_chained()
+                && let Some(fr) = self.push_chained(t, &mut v)?
+            {
+                t.frames.push(fr);
+                continue;
             }
             match t.frames.last_mut() {
                 None => {
@@ -1813,12 +1848,12 @@ impl Vm {
         let callee = deref(self, callee.clone())?;
         let heap = callee.heap().filter(|h| h.callable());
         let Some(heap) = heap else { return script_error(format!("not a function: {}", callee.to_text())) };
-        if let Some(f) = callee.as_function() {
-            if f.native.is_none() {
-                let fr = self.push_frame(t, &f, &f.self_.clone(), args)?;
-                t.frames.push(fr);
-                return Ok(true);
-            }
+        if let Some(f) = callee.as_function()
+            && f.native.is_none()
+        {
+            let fr = self.push_frame(t, &f, &f.self_.clone(), args)?;
+            t.frames.push(fr);
+            return Ok(true);
         }
         let outer = self.current.replace(t.ctl.clone());
         let r = heap.call(self, args).and_then(|v| deref(self, v));
@@ -1914,7 +1949,7 @@ impl Vm {
     /// For the program's functions, while a script calls them: the call that is running waits until `until` gives true
     /// (nothing happens in a call that cannot wait). `then` runs when the wait is over, before the script goes on: it may
     /// ask for a script call (then_call) or for another wait.
-    pub fn wait(&mut self, until: Box<dyn FnMut() -> bool>, then: Option<Box<dyn FnOnce(&mut Vm) -> R<()>>>) -> R<()> {
+    pub fn wait(&mut self, until: WaitUntil, then: Option<AfterWait>) -> R<()> {
         if let Some(c) = &self.current {
             let mut b = c.borrow_mut();
             if b.can_wait {
@@ -2086,7 +2121,14 @@ impl Vm {
     }
 
     /// MODULE_DEFINE's and CLASS_DEFINE's module: the one of that name in reach, or a new one in the current module.
-    fn module_at(&mut self, f: &mut Frame, symbols: &[String], as_class: bool, class_name: &str, base: &[String]) -> R<Rc<Module>> {
+    fn module_at(
+        &mut self,
+        f: &mut Frame,
+        symbols: &[String],
+        as_class: bool,
+        class_name: &str,
+        base: &[String],
+    ) -> R<Rc<Module>> {
         let here = f.scopes.last().expect("a frame has a scope").clone();
         // (nothing there, or a stand-in: a module of the script's own takes its place)
         let child = |in_: &Rc<Module>, name: &str, cell: Option<Rc<Variable>>| -> Rc<Module> {
@@ -2101,14 +2143,15 @@ impl Vm {
             let m = child(&here, class_name, here.find(class_name));
             m.is_class.set(true);
             if !base.is_empty() {
-                let path: Vec<String> = if base.len() == 1 { vec![base[0].clone(), base[0].clone()] } else { base.to_vec() };
+                let path: Vec<String> =
+                    if base.len() == 1 { vec![base[0].clone(), base[0].clone()] } else { base.to_vec() };
                 let r = self.resolve(f, &path)?;
                 let g = r.get(self)?;
                 let b = deref(self, g)?;
-                if let Some(bm) = b.as_module() {
-                    if !Rc::ptr_eq(&bm, &m) {
-                        *m.base.borrow_mut() = Some(bm);
-                    }
+                if let Some(bm) = b.as_module()
+                    && !Rc::ptr_eq(&bm, &m)
+                {
+                    *m.base.borrow_mut() = Some(bm);
                 }
             }
             return Ok(m);
@@ -2217,7 +2260,8 @@ impl Vm {
                     // One name: a variable of this block. A path: a name in reach, found once.
                     if f.slots[slot].is_none() {
                         let path = path_of(&inst.operand);
-                        let r: Rc<dyn Reference> = if path.len() < 2 { Variable::new(Value::Nil) } else { self.resolve(f, path)? };
+                        let r: Rc<dyn Reference> =
+                            if path.len() < 2 { Variable::new(Value::Nil) } else { self.resolve(f, path)? };
                         f.slots[slot] = Some(r);
                     }
                     f.stack.push(reference(f.slots[slot].clone().expect("set")));
@@ -2230,16 +2274,19 @@ impl Vm {
                     let name = name_of(&inst.operand);
                     // `x.value` of a number or a string is the variable it was just read from (`count.value = 3` assigns
                     // `count`: in the program a number is an object and `value` what it holds).
-                    if name == "value" && f.evaluated.is_some() && f.evaluated_at + 1 == pc && !f.stack.is_empty() {
-                        if matches!(f.stack.last(), Some(Value::Nil | Value::Int(_) | Value::Float(_) | Value::Str(_))) {
-                            let ev = f.evaluated.clone().expect("checked");
-                            *f.stack.last_mut().expect("checked") = reference(ev);
-                            if inst.op == op::ATTRIBUTE_EVAL {
-                                self.eval_top(f, pc)?;
-                            }
-                            f.pc += 1;
-                            continue;
+                    if name == "value"
+                        && f.evaluated.is_some()
+                        && f.evaluated_at + 1 == pc
+                        && !f.stack.is_empty()
+                        && matches!(f.stack.last(), Some(Value::Nil | Value::Int(_) | Value::Float(_) | Value::Str(_)))
+                    {
+                        let ev = f.evaluated.clone().expect("checked");
+                        *f.stack.last_mut().expect("checked") = reference(ev);
+                        if inst.op == op::ATTRIBUTE_EVAL {
+                            self.eval_top(f, pc)?;
                         }
+                        f.pc += 1;
+                        continue;
                     }
                     let top = f.pop()?;
                     let of = deref(self, top)?;
@@ -2280,7 +2327,9 @@ impl Vm {
                     }
                     let items = v.items().map(|a| a.borrow().clone());
                     for i in 0..n {
-                        let Value::Reference(to) = f.stack[f.stack.len() - n + i].clone() else { return script_error("assignment to a value") };
+                        let Value::Reference(to) = f.stack[f.stack.len() - n + i].clone() else {
+                            return script_error("assignment to a value");
+                        };
                         let item = match &items {
                             Some(list) => list.get(i).cloned().unwrap_or(Value::Nil),
                             None if is_stub(&v) => v.clone(),
@@ -2319,19 +2368,19 @@ impl Vm {
                     if let Some(cls) = callee.as_module().filter(|c| c.is_class.get() && !c.native_class()) {
                         let this = cls.make_object();
                         let init = cls.find("__init__").and_then(|i| i.get_value().as_function());
-                        if let Some(func) = &init {
-                            if func.native.is_none() {
-                                f.pc += 1;
-                                let mut fr = self.push_frame(t, func, &this, &args)?;
-                                fr.constructs = true;
-                                fr.object = this;
-                                return Ok(Step::Called(fr));
-                            }
+                        if let Some(func) = &init
+                            && func.native.is_none()
+                        {
+                            f.pc += 1;
+                            let mut fr = self.push_frame(t, func, &this, &args)?;
+                            fr.constructs = true;
+                            fr.object = this;
+                            return Ok(Step::Called(fr));
                         }
-                        if let Some(func) = init {
-                            if let Some(native) = func.native.clone() {
-                                native(self, &this, &args)?;
-                            }
+                        if let Some(func) = init
+                            && let Some(native) = func.native.clone()
+                        {
+                            native(self, &this, &args)?;
                         }
                         f.stack.push(this);
                         f.pc += 1;
@@ -2453,7 +2502,9 @@ impl Vm {
                     f.scopes.push(m);
                 }
                 op::CLASS_DEFINE => {
-                    let Operand::Class(name, base) = &inst.operand else { return script_error("a class without its name") };
+                    let Operand::Class(name, base) = &inst.operand else {
+                        return script_error("a class without its name");
+                    };
                     let m = self.module_at(f, &[], true, name, base)?;
                     f.scopes.push(m);
                 }
@@ -2466,9 +2517,18 @@ impl Vm {
                     }
                 }
                 op::FUNCTION_DEFINE | op::METHOD_DEFINE => {
-                    let Operand::Body(name, body) = &inst.operand else { return script_error("a function without its body") };
+                    let Operand::Body(name, body) = &inst.operand else {
+                        return script_error("a function without its body");
+                    };
                     let scope = f.scopes.last().expect("a frame has a scope").clone();
-                    let func = Function { name: name.clone(), code: Some(body.clone()), scope: Some(scope.clone()), method: inst.op == op::METHOD_DEFINE, native: None, self_: Value::Nil };
+                    let func = Function {
+                        name: name.clone(),
+                        code: Some(body.clone()),
+                        scope: Some(scope.clone()),
+                        method: inst.op == op::METHOD_DEFINE,
+                        native: None,
+                        self_: Value::Nil,
+                    };
                     scope.define(name, Value::Function(Rc::new(func)));
                 }
                 op::STATIC_DEFINE => {
@@ -2495,8 +2555,11 @@ impl Vm {
                 }
                 op::IMPORT => {
                     // a module's path, then one name of it or "*"
-                    let Operand::Import(path, name) = &inst.operand else { return script_error("an import without its name") };
-                    let p: Vec<String> = if path.len() == 1 { vec![path[0].clone(), path[0].clone()] } else { path.clone() };
+                    let Operand::Import(path, name) = &inst.operand else {
+                        return script_error("an import without its name");
+                    };
+                    let p: Vec<String> =
+                        if path.len() == 1 { vec![path[0].clone(), path[0].clone()] } else { path.clone() };
                     let r = self.resolve(f, &p)?;
                     let g = r.get(self)?;
                     let m = deref(self, g)?;
@@ -2597,12 +2660,11 @@ impl Vm {
                     return Ok(reference(r));
                 }
             }
-            if is_stub(a) {
-                if let Some(h) = a.heap() {
-                    if let Some(r) = h.member(self, a, "[]")? {
-                        return Ok(reference(r));
-                    }
-                }
+            if is_stub(a)
+                && let Some(h) = a.heap()
+                && let Some(r) = h.member(self, a, "[]")?
+            {
+                return Ok(reference(r));
             }
             return script_error(format!("no [{}] in {}", b.to_text(), a.to_text()));
         }
@@ -2728,12 +2790,12 @@ impl Vm {
                     _ => {}
                 }
                 // Two arrays joined: the program's arrays have no + of their own (hObject's names one with no function).
-                if op == "+" {
-                    if let (Value::Array(x), Value::Array(y)) = (a, b) {
-                        let mut v = x.borrow().clone();
-                        v.extend(y.borrow().iter().cloned());
-                        return Ok(Value::array(v));
-                    }
+                if op == "+"
+                    && let (Value::Array(x), Value::Array(y)) = (a, b)
+                {
+                    let mut v = x.borrow().clone();
+                    v.extend(y.borrow().iter().cloned());
+                    return Ok(Value::array(v));
                 }
                 script_error(format!("no operator {} for {} and {}", op, a.to_text(), b.to_text()))
             }
@@ -2748,7 +2810,7 @@ impl Vm {
             return Ok(a.clone());
         }
         match (op, a) {
-            ("-@", Value::Int(i)) => Ok(Value::Int((i.wrapping_neg()) as i32)),
+            ("-@", Value::Int(i)) => Ok(Value::Int(i.wrapping_neg())),
             ("-@", Value::Float(f)) => Ok(Value::Float(-*f)),
             ("+@", v) if v.is_number() => Ok(v.clone()),
             ("~", Value::Int(i)) => Ok(Value::Int(!*i)),
